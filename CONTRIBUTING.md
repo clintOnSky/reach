@@ -22,6 +22,12 @@ You need a Mac with macOS 14 or later and Xcode (or the Xcode command line tools
   it makes in your login keychain the first time, and skips notarizing. That certificate is yours, not the project's. macOS ties Screen Recording and Accessibility permission to it, so keep
   it if you want rebuilds to keep those permissions.
 
+- `android-tv/build.sh` builds the Reach TV app (`dist/ReachTV.apk`), the Android TV app that shows the phone page
+  without a browser. It needs the Android SDK (build-tools 35 and platform android-35) and a JDK 17, but no Gradle or
+  Android Studio. The first build makes a signing key for you in `~/Documents/Signing Certificates`; Android only
+  updates an app over one signed with the same key, so to try your build on a TV that has the released app, uninstall that first.
+  The app is plain Java with no libraries: keep it that way.
+
 The phone side is plain HTML, CSS and JavaScript modules in `web/`, with no build step and no dependencies. Please
 keep it that way. The Mac side is Swift with no package dependencies.
 
@@ -41,7 +47,7 @@ and press keys on the Mac running Reach, so don't point one at a Mac you're work
 - Follow the style of the code around you. Text people read in the app should be short and plain, without jargon.
 - Anything that acts on the Mac (input, audio, files, power) has to stay behind pairing and the
   "Let phones control this Mac" setting.
-- Don't change `VERSION` or `CHANGELOG.md`. The maintainer does that when releasing.
+- Don't change `VERSION`, `android-tv/VERSION` or `CHANGELOG.md`. The maintainer does that when releasing.
 
 ## License
 

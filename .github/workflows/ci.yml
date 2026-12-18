@@ -1,4 +1,4 @@
-# Checks every pull request and every push to main: the Mac app and the microphone driver build, and the phone
+# Checks every pull request and every push to main: the Mac app, the microphone driver and the Reach TV app build, and the phone
 # app's JavaScript parses. Pull requests from forks run without secrets and with read-only access.
 name: CI
 on:
@@ -27,3 +27,11 @@ jobs:
             Driver/ReachMicrophone.c -o "$RUNNER_TEMP/ReachMicrophone"
       - name: Check the phone app's JavaScript
         run: for f in web/*.js web/js/*.js; do node --check "$f"; done
+      - name: Build the Reach TV app (signed with a throwaway key)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0" "platforms;android-35" > /dev/null
+          export JAVA_HOME="${JAVA_HOME_17_arm64:-${JAVA_HOME_17_X64:-}}"
+          export REACH_TV_KEYSTORE="$RUNNER_TEMP/ci.keystore" REACH_TV_KS_PASS="ci-only-$GITHUB_RUN_ID"
+          "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$REACH_TV_KEYSTORE" -storetype PKCS12 -alias reach-tv \
+            -keyalg RSA -keysize 2048 -validity 2 -dname CN=CI -storepass:env REACH_TV_KS_PASS -keypass:env REACH_TV_KS_PASS
+          android-tv/build.sh

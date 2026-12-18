@@ -4,6 +4,11 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.6.0 · 2026-12-18
+
+- Reach TV, an app for Android TV and Google TV (ReachTV.apk, below). It shows your Mac on the TV with no browser and no certificate to install, which most TVs can't do anyway. It finds the Macs running Reach on your Wi-Fi, works over Tailscale when you type the Mac's Tailscale address, and opens straight to your Mac after the first time. The remote's play/pause and skip buttons go to the Mac. Install it with the Downloader app: see "Android TV as a monitor" in the README.
+- The phone page can be opened through the Reach TV app (it carries the connection to the Mac securely itself).
+
 ## 1.5.4 · 2026-12-18
 
 - Dictation on iPhone: 1.5.3 could stay on "Starting…" for good, because the iPhone doesn't always say when it starts listening. Reach now shows "Listening…" after a moment anyway.

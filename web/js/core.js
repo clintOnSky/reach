@@ -103,6 +103,7 @@ export function deviceName() {
   const ua = navigator.userAgent;
   if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'iPad';
   if (/iPhone/.test(ua)) return 'iPhone';
+  if (/ReachTV/.test(ua)) return 'TV';
   if (/Android/.test(ua)) {
     const m = ua.match(/Android[^;]*;\s*([^;)]+?)(?:\s+Build|\))/);
     return m && m[1] && m[1] !== 'K' ? m[1].trim() : 'Android phone';

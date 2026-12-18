@@ -73,12 +73,29 @@ When a phone pairs, the Mac asks **Allow “phone” to control this Mac?**: the
 The copy buttons next to the QR code put the setup link or the app link on the Mac's clipboard, so you can send it to the phone yourself.
 
 ## Android TV as a monitor
-TV mode shows only the Mac's screen, for a TV (or a spare tablet) used as a monitor. Android TV, Google TV and Fire TV
-turn it on by themselves; anything else can turn it on in More › Settings › TV.
+TV mode shows only the Mac's screen, for a TV (or a spare tablet) used as a monitor.
+
+**With the Reach TV app (recommended).** It needs no browser and no certificate on the TV, and it works over Tailscale too.
+1. On the TV, install **Downloader** (by AFTVnews) from the Play Store. The first time, the TV asks you to let
+   Downloader install apps: allow it (Settings › Apps › Security & restrictions › Unknown sources on most TVs).
+2. In Downloader, enter `github.com/clintOnSky/reach/releases/latest/download/ReachTV.apk` and install it.
+3. Open **Reach** from the TV's apps. It lists the Macs running Reach on your Wi-Fi; pick yours (or type its address),
+   then enter the 6-digit code from the Mac's menu bar with the remote, and choose Allow on the Mac.
+
+After that, opening Reach on the TV goes straight to that Mac. Back leaves it (hold Back to go straight to the list of
+Macs); hold OK on a Mac in the list to forget it. **Over Tailscale**, install Tailscale on the TV too, signed in to
+the same account, and type the Mac's Tailscale address (100.…) in Reach TV. When a newer Reach TV is out, the list of
+Macs says so; install it the same way, over the old one.
+
+The app trusts only your Mac: the first time it connects, it saves your Mac's Reach certificate, and from then on it
+refuses any server that certificate didn't sign (and says so if the Mac's certificate ever changes).
+
+**In a browser instead.** Android TV, Google TV and Fire TV turn TV mode on by themselves; anything else can turn it on
+in More › Settings › TV.
 1. Install a browser on the TV (Android TV has none built in), for example TV Bro from the Play Store.
 2. Open the setup page's address on the TV: it's the link Reach's menu copies, typed into the TV's browser. Install
-   the certificate as for Android above (look under the TV's Settings › Security; the place varies by TV). Some
-   TVs have no certificate setting at all; on those, Reach can't open in that browser.
+   the certificate as for Android above (look under the TV's Settings › Security; the place varies by TV). Most
+   TVs have no certificate setting at all; on those, use the Reach TV app.
 3. Open Reach and enter the 6-digit code from the Mac's menu bar with the remote.
 
 On the remote: **OK** opens big buttons for play/pause, back and forward, previous and next, the Mac's volume,

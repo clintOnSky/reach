@@ -71,8 +71,9 @@ function connect() {
   clearTimeout(retryTimer);
   if (app.ws && app.ws.readyState <= 1) return;
   if (!token.get()) { askForCode(); return; }
-  if (!app.live) showOverlay({ title: 'Connecting…', text: location.hostname, spinner: true });
-  const ws = new WebSocket(`wss://${location.host}/ws`);
+  if (!app.live) showOverlay({ title: 'Connecting…', text: /ReachTV/.test(navigator.userAgent) ? '' : location.hostname, spinner: true });
+  // The Reach TV app serves the page from the TV itself over plain http (it carries the connection on to the Mac securely).
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   ws.binaryType = 'arraybuffer';
   app.ws = ws;
   ws.onopen = () => {
