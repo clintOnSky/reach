@@ -47,18 +47,34 @@ final class HTTPServer {
             HTTPConnection(conn, queue: self.queue, handler: self.handler).start()
         }
         l.stateUpdateHandler = { [weak self] state in
-            if case .failed(let err) = state {
+            switch state {
+            case .failed(let err):
                 log("listener \(self?.port ?? 0) failed:", err)
                 self?.onFailure?(err)
+            case .ready:
+                self?.onReady?()
+            default: break
             }
         }
         l.start(queue: queue)
         listener = l
     }
 
-    func stop() {
-        listener?.cancel()
+    var onReady: (() -> Void)?
+
+    /// Stops listening. `done` runs (on the main queue) once the port has really been let go, so a
+    /// new server can take it.
+    func stop(then done: (() -> Void)? = nil) {
+        onFailure = nil; onReady = nil
+        guard let l = listener else { if let done { DispatchQueue.main.async(execute: done) }; return }
         listener = nil
+        l.stateUpdateHandler = { state in
+            switch state {
+            case .cancelled, .failed: if let done { DispatchQueue.main.async(execute: done) }
+            default: break
+            }
+        }
+        l.cancel()
     }
 }
 

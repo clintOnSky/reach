@@ -32,6 +32,16 @@ The certificate only lets your phone trust this Mac's own server; Reach never co
 When a phone pairs, the Mac asks **Allow “phone” to control this Mac?**: the code alone isn't enough. The QR code and setup link carry the code after `#`, so it never crosses the network.
 The copy buttons next to the QR code put the setup link or the app link on the Mac's clipboard, so you can send it to the phone yourself.
 
+## Away from home (Tailscale)
+With [Tailscale](https://tailscale.com) signed in on the Mac and the phone (same account), Reach works from any network.
+Reach's menu lists a **Tailscale · 100.x.x.x** address. Pick it, then on the phone (while it's still at home) open that setup link,
+tap **Open Reach** and choose Allow on the Mac. That makes a second home‑screen copy that uses the Tailscale address. It works
+on any Wi‑Fi or mobile data as long as Tailscale is on in the phone and the Mac is awake. No certificate step this time:
+the phone already trusts Reach's certificate, which covers the Tailscale address too.
+The Mac itself can't open its own Tailscale address (a Tailscale limitation on macOS), so test it from the phone.
+
+If the network changes (Tailscale connects, Wi‑Fi switches), Reach restarts its server and retries until the ports are free.
+
 ## Using it
 - **Landscape:** the Mac screen fills one side and the controls sit on the other. The ⇄ button in the top bar swaps sides; the choice is also in More › Settings › Landscape.
 - **Full screen (⛶):** hides Reach's controls and the browser's bars so only the Mac's screen shows; the screen stays awake. The buttons fade after 3 s and come back on any touch (touches still reach the Mac). In landscape, the fill button removes black bars by cropping the edges. Leave with the button or Android's back gesture. On iPhone, use the home-screen copy to hide Safari's bars.

@@ -95,6 +95,7 @@ final class ReachServer: ObservableObject {
         active?.kick(reason: "Sharing was turned off on the Mac")
         for s in pending.values { s.ws.close() }
         pending.removeAll()
+        retryWork?.cancel(); retryDelay = 1
         https?.stop(); setup?.stop()
         https = nil; setup = nil
         running = false
@@ -122,25 +123,12 @@ final class ReachServer: ObservableObject {
             do {
                 let identity = try Certificates.identity(ips: ips.isEmpty ? ["127.0.0.1"] : ips + ["127.0.0.1"], hostnames: hosts + ["localhost"])
                 DispatchQueue.main.async {
-                    self.https?.stop(); self.setup?.stop()
-                    let s = Settings.shared
-                    let h = HTTPServer(port: s.httpsPort, identity: identity, label: "https") { [weak self] req, conn in self?.handleHTTPS(req, conn) }
-                    let p = HTTPServer(port: s.setupPort, identity: nil, label: "setup") { [weak self] req, conn in self?.handleSetup(req, conn) }
-                    h.bonjour = (Self.macName, "_reach._tcp")
-                    h.onFailure = { [weak self] e in DispatchQueue.main.async { self?.fail("The secure server stopped: \(e.localizedDescription)") } }
-                    p.onFailure = { [weak self] e in DispatchQueue.main.async { self?.fail("The setup server stopped: \(e.localizedDescription)") } }
-                    do {
-                        try h.start(); try p.start()
-                        self.https = h; self.setup = p
-                        self.certNames = ips + hosts
-                        self.addresses = addrs
-                        self.running = true
-                        self.lastError = nil
-                        self.status = addrs.isEmpty ? "No Wi-Fi network" : "Ready"
-                        log("serving https on \(s.httpsPort), setup on \(s.setupPort):", ips.joined(separator: ", "))
-                    } catch {
-                        self.fail("Couldn't open ports \(s.httpsPort)/\(s.setupPort): \(error.localizedDescription)")
-                    }
+                    // Let the old servers close completely before the new ones take the same ports.
+                    let old = [self.https, self.setup].compactMap { $0 }
+                    self.https = nil; self.setup = nil
+                    let closed = DispatchGroup()
+                    for server in old { closed.enter(); server.stop { closed.leave() } }
+                    closed.notify(queue: .main) { self.startServers(identity: identity, addrs: addrs, ips: ips, hosts: hosts) }
                 }
             } catch {
                 DispatchQueue.main.async { self.fail("Couldn't make the security certificate: \(error.localizedDescription)") }
@@ -148,11 +136,52 @@ final class ReachServer: ObservableObject {
         }
     }
 
+    private func startServers(identity: SecIdentity, addrs: [NetworkAddresses.Address], ips: [String], hosts: [String]) {
+                    guard Settings.shared.sharing, self.https == nil else { return }
+                    let s = Settings.shared
+                    let h = HTTPServer(port: s.httpsPort, identity: identity, label: "https") { [weak self] req, conn in self?.handleHTTPS(req, conn) }
+                    let p = HTTPServer(port: s.setupPort, identity: nil, label: "setup") { [weak self] req, conn in self?.handleSetup(req, conn) }
+                    h.bonjour = (Self.macName, "_reach._tcp")
+                    h.onFailure = { [weak self] e in DispatchQueue.main.async { self?.fail("The secure server stopped: \(e.localizedDescription)") } }
+                    p.onFailure = { [weak self] e in DispatchQueue.main.async { self?.fail("The setup server stopped: \(e.localizedDescription)") } }
+                    // Back to quick retries only once the server is really up.
+                    h.onReady = { [weak self] in DispatchQueue.main.async { self?.retryDelay = 1 } }
+                    do {
+                        try h.start(); try p.start()
+                        self.https = h; self.setup = p
+                        self.certNames = ips + hosts
+                        self.addresses = addrs
+                        self.running = true
+                        self.lastError = nil
+                        self.retryWork?.cancel()
+                        self.status = addrs.isEmpty ? "No Wi-Fi network" : "Ready"
+                        log("serving https on \(s.httpsPort), setup on \(s.setupPort):", ips.joined(separator: ", "))
+                    } catch {
+                        self.fail("Couldn't open ports \(s.httpsPort)/\(s.setupPort): \(error.localizedDescription)")
+                    }
+    }
+
     private func fail(_ msg: String) {
         log(msg)
         lastError = msg
         running = false
         status = "Not running"
+        scheduleRetry()
+    }
+
+    // A network change (Wi-Fi, Tailscale or a VPN coming up) restarts the servers, sometimes several
+    // times in a row, and a new server can try to take its port before the old one has let go of it.
+    // Rather than staying down, keep trying again: after 1 s, 2 s, 4 s… up to every 30 s.
+    private var retryDelay: TimeInterval = 1
+    private var retryWork: DispatchWorkItem?
+    private func scheduleRetry() {
+        guard Settings.shared.sharing else { return }
+        retryWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.restartServers() }
+        retryWork = work
+        log("trying again in \(Int(retryDelay)) s")
+        DispatchQueue.main.asyncAfter(deadline: .now() + retryDelay, execute: work)
+        retryDelay = min(retryDelay * 2, 30)
     }
 
     private func refreshPairing() {
