@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<title>Set up Reach</title>
+<style>
+  :root { color-scheme: dark; --accent: #4f8cff; --dim: #8b93a5; --line: rgba(255,255,255,.08); --raised: #1a1e27; --good: #3ddc84; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b0d12; color: #eef1f6; font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif; }
+  main { max-width: 520px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 28px) 20px 40px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  header img { width: 48px; height: 48px; border-radius: 12px; }
+  h1 { font-size: 24px; margin: 0; }
+  .sub { color: var(--dim); margin: 0 0 22px; }
+  .step { background: #12151c; border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+  .step h2 { font-size: 17px; margin: 0 0 8px; display: flex; gap: 10px; align-items: center; }
+  .num { width: 26px; height: 26px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; font-size: 14px; flex: none; }
+  .done .num { background: var(--good); color: #062; }
+  ol { margin: 8px 0 0; padding-left: 20px; color: #cfd5e0; }
+  li { margin: 4px 0; }
+  b { color: #fff; }
+  .btn { display: block; width: 100%; text-align: center; padding: 13px; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 600; text-decoration: none; border: 0; font-size: 16px; margin-top: 12px; }
+  .btn.secondary { background: var(--raised); color: #eef1f6; }
+  .status { margin-top: 10px; color: var(--dim); font-size: 14px; }
+  .status.ok { color: var(--good); }
+  .hidden { display: none; }
+  .note { color: var(--dim); font-size: 14px; }
+  code { background: var(--raised); padding: 1px 6px; border-radius: 6px; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <header><img src="/icon-192.png" alt=""><h1>Set up Reach</h1></header>
+  <p class="sub">A one-time step so this phone can talk to <b id="macName">your Mac</b> securely.</p>
+
+  <section class="step" id="step1">
+    <h2><span class="num">1</span> Install Reach's certificate</h2>
+    <div id="ios" class="hidden">
+      <p class="note">This lets Safari trust your Mac. It only works for Reach on your own network.</p>
+      <a class="btn" href="/reach.mobileconfig">Download the profile</a>
+      <ol>
+        <li>Tap <b>Allow</b>, then <b>Close</b>.</li>
+        <li>Open <b>Settings</b> › <b>Profile Downloaded</b> (near the top; or <b>General › VPN &amp; Device Management</b>) and tap <b>Install</b>.</li>
+        <li>Then <b>Settings › General › About › Certificate Trust Settings</b> and turn on <b>Reach Local CA</b>.</li>
+      </ol>
+    </div>
+    <div id="android" class="hidden">
+      <p class="note">This lets Chrome trust your Mac. It only works for Reach on your own network.</p>
+      <a class="btn" href="/reach-ca.crt" download="Reach-CA.crt">Download the certificate</a>
+      <ol>
+        <li>Open <b>Settings</b> and search for <b>CA certificate</b> (usually <b>Security &amp; privacy › More security settings › Encryption &amp; credentials › Install a certificate › CA certificate</b>).</li>
+        <li>Tap <b>Install anyway</b>, then pick <b>Reach-CA.crt</b> from Downloads.</li>
+        <li>Come back to Chrome.</li>
+      </ol>
+    </div>
+    <div id="other" class="hidden">
+      <p class="note">Download the certificate and add it to this device's trusted root certificates.</p>
+      <a class="btn" href="/reach-ca.crt" download="Reach-CA.crt">Download the certificate</a>
+    </div>
+  </section>
+
+  <section class="step" id="step2">
+    <h2><span class="num">2</span> Open Reach</h2>
+    <p class="note" id="checkText">Checking the secure connection…</p>
+    <a class="btn hidden" id="openBtn" href="#">Open Reach</a>
+    <button class="btn secondary" id="checkBtn">Check again</button>
+    <p class="status" id="status"></p>
+  </section>
+
+  <section class="step">
+    <h2><span class="num">3</span> Put it on your home screen</h2>
+    <p class="note" id="homeIOS">In Reach, tap <b>Share</b> › <b>Add to Home Screen</b>. The first time you open it from the home screen, enter the pairing code shown in Reach's menu on the Mac.</p>
+    <p class="note" id="homeAndroid">In Reach, tap <b>⋮</b> › <b>Add to Home screen</b> (or <b>Install app</b>).</p>
+  </section>
+</main>
+<script>
+  const ua = navigator.userAgent;
+  const isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/.test(ua);
+  document.getElementById(isIOS ? 'ios' : isAndroid ? 'android' : 'other').classList.remove('hidden');
+  document.getElementById('homeIOS').style.display = isAndroid ? 'none' : '';
+  document.getElementById('homeAndroid').style.display = isAndroid ? '' : 'none';
+  const code = new URLSearchParams(location.search).get('c') || '';
+  let httpsPort = 8781;
+
+  async function info() {
+    try {
+      const j = await (await fetch('/setup-info')).json();
+      httpsPort = j.httpsPort; document.getElementById('macName').textContent = j.mac;
+    } catch {}
+  }
+
+  async function check() {
+    const st = document.getElementById('status');
+    const url = `https://${location.hostname}:${httpsPort}/`;
+    try {
+      const r = await fetch(url + 'api/ping', { mode: 'cors', cache: 'no-store' });
+      if (!r.ok) throw new Error();
+      document.getElementById('step1').classList.add('done');
+      document.getElementById('step2').classList.add('done');
+      document.getElementById('checkText').textContent = 'The secure connection works.';
+      const open = document.getElementById('openBtn');
+      open.href = url + (code ? '#c=' + code : '');
+      open.classList.remove('hidden');
+      document.getElementById('checkBtn').classList.add('hidden');
+      st.textContent = ''; st.className = 'status ok';
+      return true;
+    } catch {
+      document.getElementById('checkText').textContent = 'After installing and trusting the certificate, this turns into an Open button.';
+      st.textContent = 'Not trusted yet.';
+      return false;
+    }
+  }
+
+  document.getElementById('checkBtn').onclick = check;
+  info().then(async () => {
+    if (!(await check())) {
+      const t = setInterval(async () => { if (await check()) clearInterval(t); }, 3000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    }
+  });
+</script>
+</body>
+</html>

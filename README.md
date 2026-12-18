@@ -1,0 +1,51 @@
+# Reach
+
+See and control this Mac from your iPhone or Android phone, on the same Wi‑Fi. Reach is a menu-bar app on
+the Mac; the phone side is a web app it serves, which you add to your home screen.
+
+## Build
+`./build.sh` builds, signs (with the "Reach Signing" certificate, made on the first build and backed up to
+`~/Documents/Signing Certificates/Reach Signing.p12`) and installs `/Applications/Reach.app`.
+Keep that certificate: macOS ties Reach's Screen Recording and Accessibility permissions to it.
+
+## First run on the Mac
+Click the phone icon in the menu bar, then **Allow** next to Screen Recording and Accessibility.
+
+Optional, also in the menu:
+- **Copy from this Mac › Allow…**: on macOS 15.4 and later, the Mac asks before apps read the clipboard. Choose *Always Allow* so the phone can fetch what you copied on the Mac.
+- **Keep the Mac quiet while the phone plays it** (macOS 14.2+): mutes the Mac's speakers while its sound plays on the phone. The first time, macOS asks to allow audio capture. Keyboard-sound apps (Klack, Mechvibes, Tickeys) keep playing on the Mac.
+- **Darken other screens with the phone display**: while the phone shows a virtual display, the Mac's other screens go dark. They light up again as soon as someone touches the Mac's keyboard or mouse, or the phone leaves.
+
+The Mac advertises itself on the local network as `_reach._tcp`, and scrolling follows the Mac's natural-scrolling setting until you change it on the phone.
+
+## Set up a phone (once per phone)
+1. Phone and Mac on the same Wi‑Fi. Scan the QR code in Reach's menu (it opens a setup page over plain http).
+2. **iPhone:** tap *Download profile* → Settings › Profile Downloaded › Install. Then Settings › General ›
+   About › Certificate Trust Settings → turn on *Reach Local CA*.
+   **Android:** tap *Download certificate* → Settings › Security › Encryption & credentials › Install a
+   certificate › CA certificate → pick `reach-ca.crt`.
+3. Back on the setup page, tap **Open Reach**. It pairs with the code automatically.
+4. Add it to the home screen (Safari: Share › Add to Home Screen; Chrome: ⋮ › Add to Home screen).
+   The home-screen copy may ask for the 6-digit code once.
+
+The certificate only lets your phone trust this Mac's own server; Reach never connects to the internet.
+The copy buttons next to the QR code put the setup link or the app link on the Mac's clipboard, so you can send it to the phone yourself.
+
+## Using it
+- **Landscape:** the Mac screen fills one side and the controls sit on the other. The ⇄ button in the top bar swaps sides; the choice is also in More › Settings › Landscape.
+- **Key row:** swipe it sideways to scroll; a key only fires if your finger didn't move. Hold a key to keep it down or to repeat it.
+- **Your own shortcuts:** tap **+** at the end of the key row. Pick modifiers and a key, give it a name, try it on the Mac, then add it. Quick-add chips cover common ones (Find, New tab, Spotlight, Screenshot area…).
+- **Type:** the text stays in the box after you send it; × clears it. The 🎤 button keeps dictating until you tap it again, so it doesn't stop on pauses the way the phone keyboard's mic can. Android asks for microphone access the first time.
+- **Sheets:** drag the handle down to close (sideways in landscape), or tap outside.
+- Reach waits 150 ms before pressing Return after typing, so terminals don't take the text as a paste and add a stray `\`.
+
+## Shortcuts / automation
+With a phone's token (More › Settings › Shortcuts), any HTTPS client can call
+`https://<mac>:8781/api/action?a=lock|sleep|displaysleep|wake|unlock|status` with header
+`Authorization: Bearer <token>`. Files can be POSTed to `/api/upload?name=<file>` (saved to ~/Downloads/Reach).
+
+## Files
+- `Sources/Reach` — the Mac app: HTTPS + WebSocket server, screen streaming (H.264, JPEG fallback), input,
+  clipboard, apps/menus/windows, lock/unlock, virtual display.
+- `web/` — the phone app. `Icon/render-icon.swift` draws the icons.
+- Settings and pairings: `~/Library/Application Support/Reach`.

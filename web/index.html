@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Reach">
+<meta name="theme-color" content="#0b0d12">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+<title>Reach</title>
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <button id="macName" class="bar-title" aria-label="Connection">
+      <span id="dot" class="dot"></span><span id="macLabel">Reach</span>
+    </button>
+    <div class="bar-actions">
+      <button id="btnSwap" class="icon-btn land-only" aria-label="Move the controls to the other side" title="Move the controls to the other side"></button>
+      <button id="btnSound" class="icon-btn" aria-label="Sound" title="Mac sound"></button>
+      <button id="btnZoomReset" class="icon-btn hidden" aria-label="Reset zoom" title="Fit screen"></button>
+      <button id="btnFull" class="icon-btn" aria-label="Hide controls" title="Hide controls"></button>
+    </div>
+  </header>
+
+  <main id="stage">
+    <div id="surface">
+      <canvas id="screen"></canvas>
+      <img id="cursor" alt="" draggable="false">
+    </div>
+    <div id="lockedBanner" class="banner hidden">
+      <span>Your Mac is locked</span>
+      <button id="btnUnlock" class="pill">Unlock</button>
+    </div>
+    <button id="btnShowDeck" class="float-btn hidden" aria-label="Show controls"></button>
+  </main>
+
+  <section id="deck">
+    <div id="toolbar" class="toolbar"></div>
+    <div id="panel">
+      <div id="trackpad" class="pane">
+        <div class="pad-hint">Trackpad</div>
+      </div>
+      <div id="keyboard" class="pane hidden"></div>
+      <div id="compose" class="pane hidden">
+        <div class="compose-box">
+          <textarea id="composeText" rows="3" placeholder="Type or dictate here, then Send" autocapitalize="sentences" autocomplete="on" spellcheck="true"></textarea>
+          <button id="btnClear" class="clear-btn hidden" aria-label="Clear the text" title="Clear"></button>
+        </div>
+        <div id="micStatus" class="mic-status hidden"></div>
+        <div class="compose-row">
+          <button id="btnMic" class="chip mic hidden" aria-pressed="false" aria-label="Dictate" title="Dictate: keeps listening until you tap it again"></button>
+          <button id="btnHistory" class="chip">History</button>
+          <button id="btnLive" class="chip" aria-pressed="false" title="Each letter goes to the Mac as you type">Live</button>
+          <label class="chip check"><input id="chkReturn" type="checkbox"> Press Return</label>
+          <span class="grow"></span>
+          <button id="btnSend" class="pill primary">Send</button>
+        </div>
+      </div>
+    </div>
+    <nav id="tabs">
+      <button data-tab="trackpad" class="tab active"><i class="ic ic-pad"></i><span>Trackpad</span></button>
+      <button data-tab="keyboard" class="tab"><i class="ic ic-kbd"></i><span>Keys</span></button>
+      <button data-tab="compose" class="tab"><i class="ic ic-type"></i><span>Type</span></button>
+      <button data-sheet="apps" class="tab"><i class="ic ic-apps"></i><span>Apps</span></button>
+      <button data-sheet="commands" class="tab"><i class="ic ic-cmd"></i><span>Commands</span></button>
+      <button data-sheet="more" class="tab"><i class="ic ic-more"></i><span>More</span></button>
+    </nav>
+  </section>
+
+  <div id="overlay" class="overlay hidden">
+    <div class="card">
+      <div id="ovIcon" class="ov-icon"></div>
+      <h2 id="ovTitle">Connecting…</h2>
+      <p id="ovText"></p>
+      <div id="ovCode" class="code-entry hidden">
+        <input id="codeInput" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" placeholder="000000" aria-label="Pairing code">
+      </div>
+      <div id="ovButtons" class="ov-buttons"></div>
+    </div>
+  </div>
+
+  <div id="sheetScrim" class="scrim hidden"></div>
+  <div id="sheet" class="sheet hidden" role="dialog" aria-modal="true">
+    <div class="sheet-head">
+      <div class="grabber"></div>
+      <h3 id="sheetTitle"></h3>
+      <button id="sheetClose" class="icon-btn" aria-label="Close"></button>
+    </div>
+    <div id="sheetBody" class="sheet-body"></div>
+  </div>
+
+  <div id="toasts"></div>
+</div>
+<input id="filePick" type="file" multiple hidden>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

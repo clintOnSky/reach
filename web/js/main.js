@@ -1,0 +1,251 @@
+// Starts the app: pairs if needed, keeps the connection to the Mac alive, and routes what the Mac sends.
+import { app, prefs, savePrefs, send, haptic, toast, $, el, icon, token, deviceName, on } from './core.js';
+import * as view from './view.js';
+import { initControls, setPanel } from './controls.js';
+import { initSheets, initFiles, onApps, onIcons, onMenus, onClip, toggleSound, closeSheet } from './sheets.js';
+import { pushAudio, startAudio, audioRunning } from './audio.js';
+
+const overlay = $('#overlay');
+let retry = 0;
+let retryTimer = null;
+let stopped = false;     // don't reconnect (kicked, signed out)
+let wakeLock = null;
+let lastPong = 0;
+
+// ---- Overlay ----
+
+function showOverlay({ title, text = '', ic = 'mac', spinner = false, code = false, buttons = [] }) {
+  overlay.classList.remove('hidden');
+  $('#ovTitle').textContent = title;
+  $('#ovText').textContent = text;
+  $('#ovIcon').innerHTML = spinner ? '<div class="spinner"></div>' : icon(ic);
+  $('#ovCode').classList.toggle('hidden', !code);
+  const box = $('#ovButtons');
+  box.replaceChildren(...buttons.map(([label, fn, cls = '']) => el('button', { class: 'pill ' + cls, onclick: fn }, label)));
+  if (code) setTimeout(() => $('#codeInput').focus(), 100);
+}
+const hideOverlay = () => overlay.classList.add('hidden');
+
+// ---- Pairing ----
+
+async function pair(code) {
+  showOverlay({ title: 'Pairing…', spinner: true });
+  try {
+    const r = await fetch('/api/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, name: deviceName() }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.token) { askForCode(j.error || 'That didn\'t work. Try the code again.'); return; }
+    token.set(j.token);
+    haptic('medium');
+    stopped = false;
+    connect();
+  } catch (e) {
+    askForCode('Couldn\'t reach the Mac. Is Reach running and on the same Wi-Fi?');
+  }
+}
+
+function askForCode(msg) {
+  stopped = true;
+  showOverlay({
+    title: 'Pair with your Mac', ic: 'phone', code: true,
+    text: msg || 'Enter the 6-digit code from Reach in your Mac\'s menu bar.',
+    buttons: [['Pair', () => submitCode(), 'primary']],
+  });
+}
+
+function submitCode() {
+  const v = $('#codeInput').value.replace(/\D/g, '');
+  if (v.length === 6) pair(v);
+}
+
+$('#codeInput').addEventListener('input', (e) => {
+  const v = e.target.value.replace(/\D/g, '').slice(0, 6);
+  e.target.value = v;
+  if (v.length === 6) pair(v);
+});
+
+// ---- Connection ----
+
+function connect() {
+  clearTimeout(retryTimer);
+  if (app.ws && app.ws.readyState <= 1) return;
+  if (!token.get()) { askForCode(); return; }
+  if (!app.live) showOverlay({ title: 'Connecting…', text: location.hostname, spinner: true });
+  const ws = new WebSocket(`wss://${location.host}/ws`);
+  ws.binaryType = 'arraybuffer';
+  app.ws = ws;
+  ws.onopen = () => {
+    retry = 0;
+    lastPong = performance.now();
+    send({ t: 'hello', token: token.get(), name: deviceName(), h264: view.canDecodeH264(), quality: prefs.quality,
+      audio: prefs.sound && audioRunning(), display: prefs.display || 0, takeover: false });
+  };
+  ws.onmessage = (e) => (typeof e.data === 'string' ? onText(e.data) : onBinary(e.data));
+  ws.onclose = () => {
+    if (app.ws !== ws) return;
+    app.ws = null;
+    app.live = false;
+    setDot('off');
+    view.resetVideo();
+    if (stopped) return;
+    const delay = Math.min(500 * 2 ** retry, 5000);
+    retry++;
+    if (retry > 2) showOverlay({ title: 'Reconnecting…', text: `Can't reach ${app.mac || 'the Mac'}. Check that it's awake, on the same network, and Reach is running.`, spinner: true,
+      buttons: [['Try now', () => { retry = 0; connect(); }]] });
+    retryTimer = setTimeout(connect, delay);
+  };
+}
+
+function onBinary(buf) {
+  const b = new Uint8Array(buf);
+  const type = b[0], key = (b[1] & 1) === 1;
+  const ts = ((b[2] << 24) | (b[3] << 16) | (b[4] << 8) | b[5]) >>> 0;
+  const data = b.subarray(6);
+  if (type === 3) pushAudio(data);
+  else view.frame(type, key, ts, data);
+}
+
+function onText(text) {
+  let m;
+  try { m = JSON.parse(text); } catch { return; }
+  switch (m.t) {
+    case 'cur': view.serverCursor(m.x, m.y, m.s, m.v); break;
+    case 'vcfg': view.configure(m); break;
+    case 'curimg': view.cursorImage(m); break;
+    case 'welcome': welcome(m); break;
+    case 'pong': app.rtt = performance.now() - m.ts; lastPong = performance.now(); setDot(app.rtt > 150 ? 'slow' : 'ok'); break;
+    case 'state': setLocked(m.locked); break;
+    case 'clip': onClip(m); break;
+    case 'apps': onApps(m); break;
+    case 'icons': onIcons(m); break;
+    case 'menus': onMenus(m); break;
+    case 'toast': toast(m.msg); break;
+    case 'error': toast(m.msg, { error: true, ms: 6000 }); break;
+    case 'busy':
+      showOverlay({ title: 'Mac in use', ic: 'mac', text: `${m.name} is connected to this Mac right now.`,
+        buttons: [['Take over', () => { send({ t: 'takeover' }); showOverlay({ title: 'Connecting…', spinner: true }); }, 'primary'], ['Wait', () => { stopped = true; app.ws?.close(); showRetry('Not connected'); }]] });
+      break;
+    case 'kicked':
+      stopped = true;
+      showRetry(m.msg || 'Disconnected');
+      break;
+    case 'auth':
+      token.clear();
+      askForCode(m.msg);
+      break;
+  }
+}
+
+function showRetry(text) {
+  showOverlay({ title: 'Disconnected', ic: 'mac', text, buttons: [['Reconnect', () => { stopped = false; retry = 0; connect(); }, 'primary']] });
+}
+
+function welcome(m) {
+  Object.assign(app, { live: true, mac: m.mac, displays: m.displays, displayId: m.displayId, control: m.control,
+    accessibility: m.accessibility, passwordSaved: m.password, soundAllowed: m.sound, layout: m.layout });
+  // Scroll the way the Mac's own trackpad does, until the user picks otherwise here.
+  if (typeof m.natural === 'boolean' && !prefs.naturalChosen && prefs.natural !== m.natural) { prefs.natural = m.natural; savePrefs(); }
+  $('#macLabel').textContent = m.mac;
+  document.title = m.mac + ' · Reach';
+  hideOverlay();
+  setDot('ok');
+  setLocked(m.locked);
+  view.layout();
+  if (!m.controlAllowed) toast('Control is turned off on the Mac. You can watch, but not click or type.', { ms: 5000 });
+  else if (!m.accessibility) toast('Reach needs Accessibility permission on the Mac to click and type. Allow it in Reach\'s menu.', { error: true, ms: 7000 });
+  keepAwake();
+}
+
+function setLocked(locked) {
+  app.locked = locked;
+  $('#lockedBanner').classList.toggle('hidden', !locked);
+}
+
+function setDot(state) { $('#dot').className = 'dot ' + state; }
+
+// ---- Keep alive and wake ----
+
+setInterval(() => {
+  if (!app.ws || app.ws.readyState !== 1) return;
+  send({ t: 'ping', ts: performance.now() });
+  // No answer for a while: the connection is dead even if the socket hasn't noticed.
+  if (app.live && lastPong && performance.now() - lastPong > 7000) { lastPong = 0; app.ws.close(); }
+}, 2000);
+
+async function keepAwake() {
+  try { if ('wakeLock' in navigator && !wakeLock && !document.hidden) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch {}
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  keepAwake();
+  if (!stopped && (!app.ws || app.ws.readyState > 1)) { retry = 0; connect(); }
+  else send({ t: 'kf' });
+  if (prefs.sound) startAudio();
+});
+
+// ---- Bar ----
+
+function renderSound() {
+  const b = $('#btnSound');
+  b.innerHTML = icon(prefs.sound ? 'soundOn' : 'soundOff');
+  b.classList.toggle('on', !!prefs.sound);
+}
+
+function initBar() {
+  const TAB_ICONS = { 'ic-pad': 'pad', 'ic-kbd': 'kbd', 'ic-type': 'type', 'ic-apps': 'apps', 'ic-cmd': 'cmd', 'ic-more': 'more' };
+  document.querySelectorAll('#tabs .ic').forEach((i) => {
+    const k = [...i.classList].find((c) => TAB_ICONS[c]);
+    if (k) i.innerHTML = icon(TAB_ICONS[k]);
+  });
+  renderSound();
+  $('#btnSound').addEventListener('click', async () => { haptic(); await toggleSound(); renderSound(); });
+  // Landscape: which side the controls sit on.
+  const applySide = () => $('#app').classList.toggle('controls-left', prefs.controlsSide === 'left');
+  applySide();
+  $('#btnSwap').innerHTML = icon('swap');
+  $('#btnSwap').addEventListener('click', () => {
+    haptic();
+    prefs.controlsSide = prefs.controlsSide === 'left' ? 'right' : 'left';
+    savePrefs(); applySide();
+  });
+  on('side', applySide);
+  $('#btnFull').innerHTML = icon('full');
+  $('#btnShowDeck').innerHTML = icon('unfull');
+  $('#btnZoomReset').innerHTML = icon('fit');
+  $('#btnZoomReset').addEventListener('click', () => { haptic(); view.resetZoom(); });
+  $('#btnFull').addEventListener('click', () => { haptic(); $('#app').classList.add('full'); $('#btnShowDeck').classList.remove('hidden'); });
+  $('#btnShowDeck').addEventListener('click', () => { haptic(); $('#app').classList.remove('full'); $('#btnShowDeck').classList.add('hidden'); });
+  $('#btnUnlock').addEventListener('click', () => { haptic(); send({ t: 'sys', a: 'unlock' }); });
+  $('#macName').addEventListener('click', () => {
+    const d = view.currentDisplay();
+    toast(`${app.mac} · ${app.rtt ? Math.round(app.rtt) + ' ms' : '…'}${d ? ` · ${Math.round(d.w)}×${Math.round(d.h)}` : ''} · ${view.fps()} fps`);
+  });
+  on('zoom', (s) => $('#btnZoomReset').classList.toggle('hidden', s <= 1.01));
+  // Reconnect asking for JPEG pictures: smoother video needs a browser that can play H.264.
+  on('nodecode', () => { toast('Switched to compatibility video for this browser.'); if (app.ws) app.ws.close(); });
+}
+
+// ---- Start ----
+
+function boot() {
+  if (!window.isSecureContext) {
+    showOverlay({ title: 'Open the secure address', ic: 'warn', text: 'Reach needs its https address. Open the setup page from the QR code in Reach\'s menu on the Mac.' });
+    return;
+  }
+  initBar();
+  initControls();
+  initSheets();
+  initFiles();
+  // Arriving from the setup page with a code: pair straight away.
+  const m = location.hash.match(/c=(\d{6})/);
+  if (m) {
+    history.replaceState(null, '', location.pathname);
+    if (!token.get()) { pair(m[1]); return; }
+  }
+  connect();
+}
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+boot();
+
+export { setPanel, closeSheet };

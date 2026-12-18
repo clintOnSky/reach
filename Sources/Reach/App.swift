@@ -1,0 +1,352 @@
+import AppKit
+import CoreImage.CIFilterBuiltins
+import ServiceManagement
+import SwiftUI
+
+@main
+struct ReachApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
+    @ObservedObject private var server = ReachServer.shared
+
+    var body: some Scene {
+        MenuBarExtra {
+            MenuView()
+        } label: {
+            Image(systemName: server.connectedName != nil ? "iphone.radiowaves.left.and.right" : "iphone")
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        _ = KeyLayout.shared
+        ReachServer.shared.start()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        Input.shared.queue.sync { Input.shared.releaseAllKeys() }
+        DisplayDimmer.shared.restore()
+        VirtualDisplay.shared.destroy()
+    }
+}
+
+/// The user's choices, mirrored for SwiftUI and written straight through to Settings.
+final class Prefs: ObservableObject {
+    private let s = Settings.shared
+    @Published var allowControl: Bool { didSet { s.allowControl = allowControl } }
+    @Published var shareClipboard: Bool { didSet { s.shareClipboard = shareClipboard } }
+    @Published var allowSound: Bool { didSet { s.allowSound = allowSound } }
+    @Published var keepAwake: Bool { didSet { s.keepAwake = keepAwake; ReachServer.shared.applyKeepAwake() } }
+    @Published var pasteSentFiles: Bool { didSet { s.pasteSentFiles = pasteSentFiles } }
+    @Published var keepMacQuiet: Bool {
+        didSet {
+            s.keepMacQuiet = keepMacQuiet
+            // Turned on here, at the Mac: macOS asks for its permission now rather than mid-session.
+            if keepMacQuiet, #available(macOS 14.2, *), ReachServer.shared.connectedName == nil { MacAudioTap.requestPermission() }
+            ReachServer.shared.soundSettingChanged()
+        }
+    }
+    @Published var darkenOthers: Bool { didSet { s.darkenOthers = darkenOthers; if !darkenOthers { DisplayDimmer.shared.restore() } } }
+    @Published var clipOK = Clipboard.canRead
+    @Published var disconnectAction: DisconnectAction { didSet { s.disconnectAction = disconnectAction } }
+    @Published var sharing: Bool { didSet { if sharing != s.sharing { ReachServer.shared.setSharing(sharing) } } }
+    @Published var startAtLogin: Bool {
+        didSet {
+            guard startAtLogin != (SMAppService.mainApp.status == .enabled) else { return }
+            do { if startAtLogin { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
+            catch { log("login item:", error.localizedDescription) }
+        }
+    }
+    @Published var passwordSaved = MacPassword.isSaved
+    @Published var screenOK = CGPreflightScreenCaptureAccess()
+    @Published var accessOK = AXIsProcessTrusted()
+
+    init() {
+        allowControl = s.allowControl
+        shareClipboard = s.shareClipboard
+        allowSound = s.allowSound
+        keepAwake = s.keepAwake
+        pasteSentFiles = s.pasteSentFiles
+        keepMacQuiet = s.keepMacQuiet
+        darkenOthers = s.darkenOthers
+        disconnectAction = s.disconnectAction
+        sharing = s.sharing
+        startAtLogin = SMAppService.mainApp.status == .enabled
+    }
+
+    func refreshPermissions() {
+        screenOK = CGPreflightScreenCaptureAccess()
+        accessOK = AXIsProcessTrusted()
+        passwordSaved = MacPassword.isSaved
+        clipOK = Clipboard.canRead
+    }
+}
+
+struct MenuView: View {
+    @ObservedObject private var server = ReachServer.shared
+    @StateObject private var prefs = Prefs()
+    @State private var selectedIP: String?
+    @State private var password = ""
+    @State private var showPasswordField = false
+    private let timer = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
+
+    private var ip: String? {
+        if let sel = selectedIP, server.addresses.contains(where: { $0.ip == sel }) { return sel }
+        return server.primaryIP
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            header
+            if !prefs.screenOK || !prefs.accessOK { permissions }
+            if prefs.sharing { connectCard }
+            if let name = server.connectedName {
+                HStack {
+                    Image(systemName: "iphone.radiowaves.left.and.right").foregroundStyle(.green)
+                    Text("\(name) is connected").font(.callout)
+                    Spacer()
+                    Button("Disconnect") { server.disconnectAll() }.controlSize(.small)
+                }
+            }
+            Divider()
+            options
+            Divider()
+            passwordSection
+            if !server.devices.isEmpty { Divider(); devicesSection }
+            Divider()
+            HStack {
+                Button("Open Downloads/Reach") {
+                    let f = Settings.shared.saveFolder
+                    try? FileManager.default.createDirectory(at: f, withIntermediateDirectories: true)
+                    NSWorkspace.shared.open(f)
+                }
+                Spacer()
+                Button("Quit Reach") { NSApp.terminate(nil) }
+            }
+            .buttonStyle(.borderless)
+            .font(.callout)
+        }
+        .padding(14)
+        .frame(width: 340)
+        .onReceive(timer) { _ in prefs.refreshPermissions() }
+        .onAppear { prefs.refreshPermissions() }
+    }
+
+    private var header: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Reach").font(.headline)
+                Text(server.lastError ?? server.status)
+                    .font(.caption)
+                    .foregroundStyle(server.lastError != nil ? .red : .secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            Toggle("", isOn: $prefs.sharing).toggleStyle(.switch).labelsHidden()
+        }
+    }
+
+    private var permissions: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Reach needs two permissions").font(.subheadline.weight(.semibold))
+            if !prefs.screenOK {
+                permissionRow("Screen Recording", detail: "to show your screen on the phone") {
+                    if !CGRequestScreenCaptureAccess() {
+                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+                    }
+                }
+            }
+            if !prefs.accessOK {
+                permissionRow("Accessibility", detail: "to move the pointer and type") {
+                    let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+                    if !AXIsProcessTrustedWithOptions(opts) {
+                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+                    }
+                }
+            }
+            Text("After allowing Screen Recording, quit and reopen Reach.").font(.caption2).foregroundStyle(.secondary)
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.orange.opacity(0.12)))
+    }
+
+    private func permissionRow(_ title: String, detail: String, action: @escaping () -> Void) -> some View {
+        HStack {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(.callout)
+                Text(detail).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Allow…", action: action).controlSize(.small)
+        }
+    }
+
+    @ViewBuilder private var connectCard: some View {
+        if let ip, server.running {
+            VStack(spacing: 8) {
+                HStack(alignment: .top, spacing: 12) {
+                    if let qr = QR.image(server.setupURL(ip: ip)) {
+                        Image(nsImage: qr).interpolation(.none).resizable().frame(width: 132, height: 132)
+                            .background(Color.white).clipShape(RoundedRectangle(cornerRadius: 6))
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Add a phone").font(.subheadline.weight(.semibold))
+                        Text("Scan with the phone's camera, or open:").font(.caption).foregroundStyle(.secondary)
+                        HStack(spacing: 6) {
+                            Text("http://\(ip):\(Settings.shared.setupPort)")
+                                .font(.caption.monospaced()).textSelection(.enabled)
+                            CopyButton(text: server.setupURL(ip: ip), help: "Copy the setup link, with today's pairing code built in")
+                        }
+                        Text("Pairing code").font(.caption).foregroundStyle(.secondary).padding(.top, 2)
+                        Text(server.code.map { String($0) }.joined(separator: " "))
+                            .font(.title3.monospacedDigit().weight(.semibold)).textSelection(.enabled)
+                    }
+                }
+                if server.addresses.count > 1 {
+                    Picker("Network", selection: Binding(get: { ip }, set: { selectedIP = $0 })) {
+                        ForEach(server.addresses, id: \.ip) { a in
+                            Text(a.isTailscale ? "Tailscale · \(a.ip)" : "\(a.name) · \(a.ip)").tag(a.ip)
+                        }
+                    }
+                    .font(.caption)
+                }
+                HStack(spacing: 6) {
+                    Text("Phones already set up open \(server.appURL(ip: ip))")
+                        .font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
+                    CopyButton(text: server.appURL(ip: ip), help: "Copy the link for phones that are already set up")
+                }
+            }
+        } else if server.running {
+            Text("Connect this Mac to Wi-Fi to add a phone.").font(.callout).foregroundStyle(.secondary)
+        }
+    }
+
+    private var options: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle("Let phones control this Mac", isOn: $prefs.allowControl)
+            Toggle("Share the clipboard", isOn: $prefs.shareClipboard)
+            if prefs.shareClipboard && !prefs.clipOK {
+                HStack {
+                    Text("Copy from this Mac: choose Always Allow when macOS asks, so the phone can get what you copy here.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button("Allow…") {
+                        Clipboard.requestAccess()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { prefs.refreshPermissions() }
+                    }.controlSize(.small)
+                }.padding(.leading, 18)
+            }
+            Toggle("Play Mac sound on the phone", isOn: $prefs.allowSound)
+            if #available(macOS 14.2, *), prefs.allowSound {
+                Toggle("Keep the Mac quiet while the phone plays it", isOn: $prefs.keepMacQuiet).padding(.leading, 18)
+            }
+            Toggle("Darken other screens with the phone display", isOn: $prefs.darkenOthers)
+            Toggle("Paste files sent from the phone", isOn: $prefs.pasteSentFiles)
+            Toggle("Keep the Mac awake while sharing", isOn: $prefs.keepAwake)
+            Toggle("Start Reach when I log in", isOn: $prefs.startAtLogin)
+            HStack {
+                Text("When the phone disconnects")
+                Spacer()
+                Picker("", selection: $prefs.disconnectAction) {
+                    ForEach(DisconnectAction.allCases) { Text($0.label).tag($0) }
+                }
+                .labelsHidden()
+                .frame(width: 150)
+            }
+            if prefs.disconnectAction != .nothing {
+                Text("Waits a minute first, in case the phone reconnects.").font(.caption2).foregroundStyle(.secondary)
+            }
+        }
+        .toggleStyle(.checkbox)
+        .font(.callout)
+    }
+
+    private var passwordSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Unlock from the phone").font(.callout)
+                Spacer()
+                if prefs.passwordSaved && !showPasswordField {
+                    Label("Password saved", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(.green)
+                    Button("Remove") { MacPassword.delete(); prefs.refreshPermissions() }.controlSize(.small)
+                } else if !showPasswordField {
+                    Button("Set up…") { showPasswordField = true }.controlSize(.small)
+                }
+            }
+            if showPasswordField {
+                HStack {
+                    SecureField("Mac login password", text: $password).textFieldStyle(.roundedBorder)
+                        .onSubmit(savePassword)
+                    Button("Save", action: savePassword).controlSize(.small).disabled(password.isEmpty)
+                    Button("Cancel") { password = ""; showPasswordField = false }.controlSize(.small)
+                }
+                Text("Kept in this Mac's Keychain. Reach types it into the lock screen when you tap Unlock.")
+                    .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func savePassword() {
+        guard !password.isEmpty else { return }
+        _ = MacPassword.save(password)
+        password = ""
+        showPasswordField = false
+        prefs.refreshPermissions()
+    }
+
+    private var devicesSection: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Paired phones").font(.callout)
+            ForEach(server.devices, id: \.id) { d in
+                HStack {
+                    Image(systemName: "iphone").foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(d.name).font(.callout)
+                        if let seen = d.lastSeen {
+                            Text("Last used \(seen.formatted(.relative(presentation: .named)))").font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    Button("Forget") { Pairing.shared.forget(d.id) }.controlSize(.small)
+                }
+            }
+        }
+    }
+}
+
+/// A small copy icon that turns into a tick for a moment after copying.
+struct CopyButton: View {
+    let text: String
+    var help = "Copy"
+    @State private var copied = false
+
+    var body: some View {
+        Button {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+            copied = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
+        } label: {
+            Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                .labelStyle(.iconOnly).foregroundStyle(copied ? Color.green : Color.accentColor)
+                .frame(width: 16, height: 16).contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless).help(copied ? "Copied" : help)
+    }
+}
+
+enum QR {
+    static func image(_ text: String) -> NSImage? {
+        let f = CIFilter.qrCodeGenerator()
+        f.message = Data(text.utf8)
+        f.correctionLevel = "M"
+        guard let out = f.outputImage else { return nil }
+        let scaled = out.transformed(by: CGAffineTransform(scaleX: 8, y: 8))
+        let rep = NSCIImageRep(ciImage: scaled)
+        let img = NSImage(size: rep.size)
+        img.addRepresentation(rep)
+        return img
+    }
+}

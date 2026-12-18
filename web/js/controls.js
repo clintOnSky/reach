@@ -1,0 +1,864 @@
+// Touch input: the trackpad, touching the screen directly, the Mac keyboard, the toolbar and the type box.
+import { app, prefs, savePrefs, send, haptic, toast, $, el, icon, emit, on } from './core.js';
+import * as view from './view.js';
+
+// ---------------------------------------------------------------------------------------------
+// Keys
+
+export const CODES = {
+  return: 36, tab: 48, space: 49, delete: 51, esc: 53, caps: 57, fwddelete: 117,
+  left: 123, right: 124, down: 125, up: 126, home: 115, end: 119, pgup: 116, pgdn: 121,
+  f1: 122, f2: 120, f3: 99, f4: 118, f5: 96, f6: 97, f7: 98, f8: 100, f9: 101, f10: 109, f11: 103, f12: 111,
+};
+const SHIFTED = { '`': '~', 1: '!', 2: '@', 3: '#', 4: '$', 5: '%', 6: '^', 7: '&', 8: '*', 9: '(', 0: ')', '-': '_', '=': '+',
+  '[': '{', ']': '}', '\\': '|', ';': ':', "'": '"', ',': '<', '.': '>', '/': '?' };
+const MOD_SYMBOL = { cmd: '⌘', shift: '⇧', opt: '⌥', ctrl: '⌃', fn: 'fn' };
+const MODS = ['ctrl', 'opt', 'shift', 'cmd', 'fn'];
+
+// Sticky modifiers. 0 off · 1 for the next key · 2 locked on · 3 held under a finger.
+const mod = { cmd: 0, shift: 0, opt: 0, ctrl: 0, fn: 0 };
+const modTapAt = {};
+const modUsedWhileHeld = {};
+const modBefore = {};
+
+export const activeMods = () => MODS.filter((m) => mod[m]);
+
+function consumeMods() {
+  let changed = false;
+  for (const m of MODS) {
+    if (mod[m] === 1) { mod[m] = 0; changed = true; }
+    if (mod[m] === 3) modUsedWhileHeld[m] = true;
+  }
+  if (changed) refreshMods();
+}
+
+function modDown(m) {
+  modBefore[m] = mod[m];
+  modUsedWhileHeld[m] = false;
+  if (mod[m] === 0) mod[m] = 3;
+  haptic();
+  refreshMods();
+}
+
+function modUp(m) {
+  const before = modBefore[m];
+  if (modUsedWhileHeld[m]) {
+    mod[m] = before === 2 ? 2 : 0;
+  } else {
+    const now = Date.now();
+    if (before === 0) mod[m] = 1;
+    else if (before === 1) mod[m] = now - (modTapAt[m] || 0) < 400 ? 2 : 0;
+    else mod[m] = 0;
+    modTapAt[m] = now;
+  }
+  refreshMods();
+}
+
+function refreshMods() {
+  document.querySelectorAll('[data-mod]').forEach((n) => {
+    const s = mod[n.dataset.mod];
+    n.classList.toggle('latched', s === 1 || s === 3);
+    n.classList.toggle('locked', s === 2);
+  });
+  renderKeyLabels();
+}
+
+export function sendKey(code, extraMods = []) {
+  const mods = [...new Set([...activeMods(), ...extraMods])];
+  send({ t: 'key', code, mods });
+  consumeMods();
+}
+
+/// A character key: plain typing goes as text (so the Mac's layout types the same character);
+/// with ⌘/⌃/⌥ it goes as a shortcut on that character.
+export function sendChar(c) {
+  const mods = activeMods();
+  const shift = mods.includes('shift');
+  const others = mods.filter((m) => m !== 'shift' && m !== 'fn');
+  if (others.length === 0) {
+    let s = c;
+    if (shift) s = SHIFTED[c] ?? c.toUpperCase();
+    send({ t: 'text', s });
+  } else {
+    send({ t: 'char', c: c.toLowerCase(), mods: mods.filter((m) => m !== 'fn') });
+  }
+  consumeMods();
+}
+
+/// "cmd+shift+4", "ctrl+c", "cmd+space", "f5"…
+export function sendCombo(combo) {
+  const parts = combo.toLowerCase().split('+').map((s) => s.trim()).filter(Boolean);
+  if (!parts.length) return;
+  const keyName = parts.pop();
+  const alias = { command: 'cmd', '⌘': 'cmd', option: 'opt', alt: 'opt', '⌥': 'opt', control: 'ctrl', '⌃': 'ctrl', '⇧': 'shift' };
+  const mods = [...new Set([...parts.map((p) => alias[p] || p), ...activeMods()])];
+  const named = { enter: 'return', backspace: 'delete', escape: 'esc', del: 'fwddelete', pageup: 'pgup', pagedown: 'pgdn' };
+  const k = named[keyName] || keyName;
+  if (CODES[k] != null) send({ t: 'key', code: CODES[k], mods });
+  else send({ t: 'char', c: k.length === 1 ? k : k[0], mods });
+  consumeMods();
+}
+
+/// Runs fn with the sticky modifiers held on the Mac (for ⌘-click and the like).
+function withMods(fn) {
+  const mods = activeMods();
+  for (const m of mods) send({ t: 'mod', k: m, d: true });
+  fn();
+  for (const m of mods) send({ t: 'mod', k: m, d: false });
+  if (mods.length) consumeMods();
+}
+
+function repeatable(node, fire) {
+  let t1, t2;
+  const stop = () => { clearTimeout(t1); clearInterval(t2); node.classList.remove('down'); };
+  node.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    node.setPointerCapture?.(e.pointerId);
+    node.classList.add('down');
+    haptic();
+    fire();
+    t1 = setTimeout(() => { t2 = setInterval(fire, 55); }, 420);
+  });
+  node.addEventListener('pointerup', stop);
+  node.addEventListener('pointercancel', stop);
+}
+
+function tappable(node, fire) {
+  node.addEventListener('pointerdown', (e) => { e.preventDefault(); node.classList.add('down'); haptic(); });
+  const up = () => node.classList.remove('down');
+  node.addEventListener('pointerup', (e) => { up(); fire(e); });
+  node.addEventListener('pointercancel', up);
+}
+
+function modKey(node, m) {
+  node.dataset.mod = m;
+  node.addEventListener('pointerdown', (e) => { e.preventDefault(); node.setPointerCapture?.(e.pointerId); modDown(m); });
+  node.addEventListener('pointerup', () => modUp(m));
+  node.addEventListener('pointercancel', () => modUp(m));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Toolbar
+
+export const ITEMS = {
+  esc: { label: 'esc', key: 'esc' }, tab: { label: '⇥', key: 'tab', title: 'Tab' }, return: { label: '↩', key: 'return', title: 'Return' },
+  delete: { label: '⌫', key: 'delete', repeat: true, title: 'Delete' }, fwddelete: { label: '⌦', key: 'fwddelete', repeat: true, title: 'Forward delete' },
+  cmd: { label: '⌘', mod: 'cmd' }, opt: { label: '⌥', mod: 'opt' }, ctrl: { label: '⌃', mod: 'ctrl' }, shift: { label: '⇧', mod: 'shift' }, fn: { label: 'fn', mod: 'fn' },
+  left: { icon: 'left', key: 'left', repeat: true, title: 'Left' }, right: { icon: 'right', key: 'right', repeat: true, title: 'Right' },
+  up: { icon: 'up', key: 'up', repeat: true, title: 'Up' }, down: { icon: 'down', key: 'down', repeat: true, title: 'Down' },
+  home: { label: 'home', key: 'home' }, end: { label: 'end', key: 'end' }, pgup: { label: 'pg↑', key: 'pgup' }, pgdn: { label: 'pg↓', key: 'pgdn' },
+  copy: { label: '⌘C', combo: 'cmd+c', title: 'Copy' }, paste: { label: '⌘V', combo: 'cmd+v', title: 'Paste' }, cut: { label: '⌘X', combo: 'cmd+x', title: 'Cut' },
+  undo: { label: '⌘Z', combo: 'cmd+z', title: 'Undo' }, redo: { label: '⇧⌘Z', combo: 'cmd+shift+z', title: 'Redo' },
+  selectall: { label: '⌘A', combo: 'cmd+a', title: 'Select all' }, save: { label: '⌘S', combo: 'cmd+s', title: 'Save' },
+  find: { label: '⌘F', combo: 'cmd+f', title: 'Find' }, newtab: { label: '⌘T', combo: 'cmd+t', title: 'New tab' },
+  closetab: { label: '⌘W', combo: 'cmd+w', title: 'Close window or tab' }, quit: { label: '⌘Q', combo: 'cmd+q', title: 'Quit app' },
+  switcher: { label: '⌘⇥', combo: 'cmd+tab', title: 'Switch app' }, nextwin: { label: '⌘`', combo: 'cmd+`', title: 'Next window' },
+  interrupt: { label: '⌃C', combo: 'ctrl+c', title: 'Stop (terminal)' }, spotlight: { icon: 'search', sys: 'spotlight', title: 'Spotlight' },
+  mission: { icon: 'mission', sys: 'mission', title: 'Mission Control' }, desktop: { icon: 'desktop', sys: 'desktop', title: 'Show desktop' },
+  spaceleft: { icon: 'spaceL', sys: 'spaceleft', title: 'Desktop to the left' }, spaceright: { icon: 'spaceR', sys: 'spaceright', title: 'Desktop to the right' },
+  screenshot: { icon: 'shot', sys: 'screenshot', title: 'Screenshot to clipboard' },
+  volup: { icon: 'volUp', media: 'volup', repeat: true, title: 'Volume up' }, voldown: { icon: 'volDown', media: 'voldown', repeat: true, title: 'Volume down' },
+  mute: { icon: 'mute', media: 'mute', title: 'Mute' }, play: { icon: 'play', media: 'play', title: 'Play / pause' },
+  lock: { icon: 'lock', sys: 'lock', title: 'Lock the Mac' },
+};
+
+function runItem(item) {
+  if (item.key) sendKey(CODES[item.key]);
+  else if (item.combo) sendCombo(item.combo);
+  else if (item.sys) send({ t: 'sys', a: item.sys });
+  else if (item.media) send({ t: 'media', k: item.media });
+}
+
+/// Keys in the scrolling toolbar only act once it's clear the finger isn't swiping the row:
+/// a quick tap presses the key, holding still for a moment holds it (or repeats it), and any
+/// sideways movement before that is left to the scroll.
+function scrollSafe(node, { tap, holdStart, holdEnd }) {
+  let start = null, holdTimer = 0, held = false, cancelled = false;
+  const reset = () => { clearTimeout(holdTimer); node.classList.remove('down'); start = null; };
+  node.addEventListener('mousedown', (e) => e.preventDefault()); // keep the phone keyboard open
+  node.addEventListener('pointerdown', (e) => {
+    start = { x: e.clientX, y: e.clientY, id: e.pointerId }; held = false; cancelled = false;
+    holdTimer = setTimeout(() => {
+      if (!start || cancelled) return;
+      held = true; node.classList.add('down'); node.setPointerCapture?.(start.id); haptic(); holdStart?.();
+    }, 260);
+  });
+  node.addEventListener('pointermove', (e) => {
+    if (!start || held || cancelled) return;
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) { cancelled = true; reset(); }
+  });
+  node.addEventListener('pointercancel', () => { if (held) holdEnd?.(); cancelled = true; held = false; reset(); });
+  node.addEventListener('pointerup', () => {
+    if (!start) return;
+    const wasHeld = held; reset(); held = false;
+    if (cancelled) return;
+    if (wasHeld) holdEnd?.();
+    else { haptic(); tap(); }
+  });
+}
+
+function itemButton(id, item, cls) {
+  const b = el('button', { class: cls, title: item.title || item.label || id, 'aria-label': item.title || item.label || id });
+  if (item.icon) b.innerHTML = icon(item.icon); else b.textContent = item.label;
+  if (cls === 'tb') {
+    if (item.mod) scrollSafe(b, { tap: () => { modDown(item.mod); modUp(item.mod); }, holdStart: () => modDown(item.mod), holdEnd: () => modUp(item.mod) });
+    else if (item.repeat) {
+      let t = 0;
+      scrollSafe(b, { tap: () => runItem(item), holdStart: () => { runItem(item); t = setInterval(() => runItem(item), 55); }, holdEnd: () => clearInterval(t) });
+    } else scrollSafe(b, { tap: () => runItem(item) });
+    if (item.mod) b.dataset.mod = item.mod;
+    return b;
+  }
+  if (item.mod) modKey(b, item.mod);
+  else if (item.repeat) repeatable(b, () => runItem(item));
+  else tappable(b, () => runItem(item));
+  return b;
+}
+
+export function renderToolbar() {
+  const bar = $('#toolbar');
+  bar.replaceChildren();
+  for (const id of prefs.toolbar) {
+    if (ITEMS[id]) bar.append(itemButton(id, ITEMS[id], 'tb'));
+  }
+  for (const s of prefs.shortcuts) {
+    bar.append(itemButton('custom', { label: s.label, combo: s.combo, title: s.combo }, 'tb'));
+  }
+  // The last key opens the shortcut maker.
+  const add = el('button', { class: 'tb add', title: 'Add a shortcut', 'aria-label': 'Add a shortcut' }, '+');
+  scrollSafe(add, { tap: () => emit('sheet', 'shortcuts') });
+  bar.append(add);
+  refreshMods();
+}
+
+const SYM = { ctrl: '⌃', opt: '⌥', shift: '⇧', cmd: '⌘', fn: 'fn' };
+const KEY_SYM = { return: '↩', tab: '⇥', space: 'Space', delete: '⌫', fwddelete: '⌦', esc: 'esc', left: '←', right: '→', up: '↑', down: '↓',
+  home: 'Home', end: 'End', pgup: 'PgUp', pgdn: 'PgDn' };
+/// "cmd+shift+4" → "⇧⌘4", in the order the Mac shows modifiers.
+export function prettyCombo(combo) {
+  const parts = combo.toLowerCase().split('+').map((x) => x.trim()).filter(Boolean);
+  const key = parts.pop() || '';
+  const mods = ['ctrl', 'opt', 'shift', 'cmd', 'fn'].filter((m) => parts.includes(m)).map((m) => SYM[m]).join('');
+  const k = KEY_SYM[key] || (/^f\d+$/.test(key) ? key.toUpperCase() : key.length === 1 ? key.toUpperCase() : key);
+  return mods + k;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Keyboard
+
+let keyboardBuilt = false;
+const charKeys = [];
+
+function buildKeyboard() {
+  const kb = $('#keyboard');
+  kb.replaceChildren();
+  const row = (cls, ...keys) => el('div', { class: 'krow ' + (cls || '') }, ...keys);
+  const char = (c) => {
+    const n = el('button', { class: 'k' }, c);
+    n.dataset.c = c;
+    charKeys.push(n);
+    repeatable(n, () => sendChar(c));
+    return n;
+  };
+  const named = (label, code, cls = '', rep = false) => {
+    const n = el('button', { class: 'k ' + cls, 'aria-label': label });
+    if (label.startsWith('<svg')) n.innerHTML = label; else n.textContent = label;
+    if (rep) repeatable(n, () => sendKey(code)); else tappable(n, () => sendKey(code));
+    return n;
+  };
+  const modk = (m, label, cls = '') => { const n = el('button', { class: 'k mod ' + cls }, label); modKey(n, m); return n; };
+
+  // Top row: media and system keys; with fn held or latched it becomes F1–F12.
+  const top = row('top');
+  top.id = 'fnRow';
+  kb.append(top);
+  renderFnRow();
+
+  kb.append(row('', ...'`1234567890-='.split('').map(char), named('⌫', CODES.delete, 'mod w15', true)));
+  kb.append(row('', named('⇥', CODES.tab, 'mod w15'), ...'qwertyuiop[]\\'.split('').map(char)));
+  kb.append(row('', named('⇪', CODES.caps, 'mod w15 small'), ...'asdfghjkl;\''.split('').map(char), named('return', CODES.return, 'mod w2 small')));
+  kb.append(row('', modk('shift', '⇧', 'w2'), ...'zxcvbnm,./'.split('').map(char), modk('shift', '⇧', 'w2')));
+  const arrows = el('div', { class: 'arrows-v' }, named(icon('up'), CODES.up, 'mod', true), named(icon('down'), CODES.down, 'mod', true));
+  const space = el('button', { class: 'k w6' }, ' ');
+  repeatable(space, () => sendKey(CODES.space));
+  kb.append(row('', modk('fn', 'fn', 'small'), modk('ctrl', '⌃'), modk('opt', '⌥'), modk('cmd', '⌘', 'w125'), space,
+    modk('cmd', '⌘', 'w125'), named(icon('left'), CODES.left, 'mod arrow', true), arrows, named(icon('right'), CODES.right, 'mod arrow', true)));
+  keyboardBuilt = true;
+  renderKeyLabels();
+  refreshMods();
+}
+
+function renderFnRow() {
+  const top = $('#fnRow');
+  if (!top) return;
+  top.replaceChildren();
+  const esc = el('button', { class: 'k fnk' }, 'esc');
+  tappable(esc, () => sendKey(CODES.esc));
+  top.append(esc);
+  if (mod.fn) {
+    for (let i = 1; i <= 12; i++) {
+      const b = el('button', { class: 'k fnk' }, 'F' + i);
+      tappable(b, () => sendKey(CODES['f' + i], ['fn']));
+      top.append(b);
+    }
+    return;
+  }
+  const items = [['briDown', () => send({ t: 'media', k: 'brightdown' }), true], ['briUp', () => send({ t: 'media', k: 'brightup' }), true],
+    ['mission', () => send({ t: 'sys', a: 'mission' })], ['search', () => send({ t: 'sys', a: 'spotlight' })],
+    ['prev', () => send({ t: 'media', k: 'prev' })], ['play', () => send({ t: 'media', k: 'play' })], ['next', () => send({ t: 'media', k: 'next' })],
+    ['mute', () => send({ t: 'media', k: 'mute' })], ['volDown', () => send({ t: 'media', k: 'voldown' }), true], ['volUp', () => send({ t: 'media', k: 'volup' }), true]];
+  for (const [ic, fn, rep] of items) {
+    const b = el('button', { class: 'k fnk', html: icon(ic) });
+    if (rep) repeatable(b, fn); else tappable(b, fn);
+    top.append(b);
+  }
+}
+
+let lastFnState = 0;
+function renderKeyLabels() {
+  if (!keyboardBuilt) return;
+  const shift = !!mod.shift;
+  for (const n of charKeys) {
+    const c = n.dataset.c;
+    n.textContent = shift ? (SHIFTED[c] ?? c.toUpperCase()) : c;
+  }
+  const fnOn = mod.fn ? 1 : 0;
+  if (fnOn !== lastFnState) { lastFnState = fnOn; renderFnRow(); }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Gestures shared by the trackpad and the screen
+
+let momentum = null;
+function stopMomentum() {
+  if (momentum) { cancelAnimationFrame(momentum.raf); send({ t: 'sc', dx: 0, dy: 0, ph: 0, mph: 3 }); momentum = null; }
+}
+
+function startMomentum(vx, vy) {
+  stopMomentum();
+  if (Math.hypot(vx, vy) < 0.25) return; // px per ms
+  let first = true;
+  let last = performance.now();
+  const m = { raf: 0 };
+  const step = (now) => {
+    const dt = Math.min(now - last, 40); last = now;
+    const decay = Math.pow(0.9955, dt);
+    vx *= decay; vy *= decay;
+    const dx = vx * dt, dy = vy * dt;
+    if (Math.hypot(vx, vy) < 0.02) { send({ t: 'sc', dx: 0, dy: 0, ph: 0, mph: 3 }); momentum = null; return; }
+    send({ t: 'sc', dx, dy, ph: 0, mph: first ? 1 : 2 });
+    first = false;
+    m.raf = requestAnimationFrame(step);
+  };
+  m.raf = requestAnimationFrame(step);
+  momentum = m;
+}
+
+class Velocity {
+  constructor() { this.s = []; }
+  add(dx, dy) { const t = performance.now(); this.s.push({ t, dx, dy }); while (this.s.length && t - this.s[0].t > 90) this.s.shift(); }
+  get() {
+    if (this.s.length < 2) return { x: 0, y: 0 };
+    const span = Math.max(this.s[this.s.length - 1].t - this.s[0].t, 16);
+    let x = 0, y = 0; for (const p of this.s) { x += p.dx; y += p.dy; }
+    return { x: x / span, y: y / span };
+  }
+  clear() { this.s = []; }
+}
+
+const centroid = (pts) => { let x = 0, y = 0; for (const p of pts) { x += p.x; y += p.y; } return { x: x / pts.length, y: y / pts.length }; };
+const spread = (pts) => (pts.length < 2 ? 0 : Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
+
+function pointerAccel(dx, dy, dt) {
+  const v = Math.hypot(dx, dy) / Math.max(dt, 4);  // px per ms
+  const g = prefs.speed * (1.15 + 2.4 * Math.min(Math.max(v - 0.12, 0), 1.6));
+  return [dx * g, dy * g];
+}
+
+function moveBy(dx, dy) {
+  const s = view.nextSeq();
+  send({ t: 'mv', dx, dy, s });
+  view.predictMove(s, dx, dy);
+}
+
+function click(b, n, at) {
+  withMods(() => {
+    if (at) { send({ t: 'click', b, n, x: at.x, y: at.y }); view.predictAbs(at.x, at.y); }
+    else send({ t: 'click', b, n });
+  });
+}
+
+/// Relative pointer, like a laptop trackpad. Used by the trackpad pane, and by the screen in "pointer" mode.
+class Trackpad {
+  constructor(node, { pinchZoomsView = false } = {}) {
+    this.node = node;
+    this.pinchZoomsView = pinchZoomsView;
+    this.pts = new Map();
+    this.reset();
+    this.lastTap = { t: 0, n: 0 };
+    node.addEventListener('pointerdown', (e) => this.down(e));
+    node.addEventListener('pointermove', (e) => this.move(e));
+    node.addEventListener('pointerup', (e) => this.up(e));
+    node.addEventListener('pointercancel', (e) => this.up(e, true));
+  }
+
+  reset() { this.mode = null; this.maxN = 0; this.moved = 0; this.vel = new Velocity(); this.three = { x: 0, y: 0 }; this.dragging = false; this.tapDrag = false; }
+
+  down(e) {
+    e.preventDefault();
+    this.node.setPointerCapture?.(e.pointerId);
+    stopMomentum();
+    if (this.pts.size === 0) {
+      this.reset();
+      this.t0 = performance.now();
+      this.tapDrag = this.t0 - this.lastTap.t < 260; // tap, then touch again and move: drag
+      clearTimeout(this.hold);
+      this.hold = setTimeout(() => {
+        if (this.pts.size === 1 && this.moved < 6 && !this.mode) { this.startDrag(); }
+      }, 480);
+    }
+    this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() });
+    this.maxN = Math.max(this.maxN, this.pts.size);
+    if (this.pts.size === 2) { this.c0 = centroid([...this.pts.values()]); this.d0 = spread([...this.pts.values()]); this.dLast = this.d0; }
+  }
+
+  startDrag() {
+    this.mode = 'drag';
+    this.dragging = true;
+    this.node.classList.add('dragging');
+    haptic('medium');
+    withMods(() => send({ t: 'btn', b: 0, d: true, n: 1 }));
+  }
+
+  move(e) {
+    const p = this.pts.get(e.pointerId);
+    if (!p) return;
+    const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    const last = events[events.length - 1] || e;
+    const nx = last.clientX, ny = last.clientY;
+    const dx = nx - p.x, dy = ny - p.y, dt = performance.now() - p.t;
+    p.x = nx; p.y = ny; p.t = performance.now();
+    if (!dx && !dy) return;
+    const n = this.pts.size;
+
+    if (n === 1 && this.maxN === 1) {
+      this.moved += Math.hypot(dx, dy);
+      if (!this.mode && this.moved > 3) {
+        clearTimeout(this.hold);
+        if (this.tapDrag) this.startDrag(); else this.mode = 'move';
+      }
+      if (this.mode === 'move' || this.mode === 'drag') { const [ax, ay] = pointerAccel(dx, dy, dt); moveBy(ax, ay); }
+      return;
+    }
+    clearTimeout(this.hold);
+    if (n === 2) {
+      const pts = [...this.pts.values()];
+      const c = centroid(pts), d = spread(pts);
+      if (!this.mode || this.mode === 'move') {
+        const travel = Math.hypot(c.x - this.c0.x, c.y - this.c0.y);
+        if (this.pinchZoomsView && this.d0 > 0 && Math.abs(d / this.d0 - 1) > 0.12) this.mode = 'pinch';
+        else if (travel > 4) { this.mode = 'scroll'; this.scrollStarted = false; this.cLast = c; }
+        else if (this.d0 > 0 && Math.abs(d / this.d0 - 1) > 0.18) this.mode = 'pinch';
+        if (this.mode === 'pinch') { this.dLast = d; this.cLast = c; }
+      }
+      if (this.mode === 'scroll') {
+        // Moved finger reports half the centroid change each, so use the centroid delta.
+        const cdx = c.x - this.cLast.x, cdy = c.y - this.cLast.y;
+        this.cLast = c;
+        const k = 1.6 * prefs.scrollSpeed * (prefs.natural ? 1 : -1);
+        this.vel.add(cdx * k, cdy * k);
+        send({ t: 'sc', dx: cdx * k, dy: cdy * k, ph: this.scrollStarted ? 2 : 1, mph: 0 });
+        this.scrollStarted = true;
+      } else if (this.mode === 'pinch') {
+        const f = d / (this.dLast || d);
+        this.dLast = d;
+        // On the trackpad pane, zoom the view around the Mac pointer; on the screen, around the fingers.
+        if (this.pinchZoomsView) view.zoomAt(f, c.x, c.y);
+        else {
+          const cp = view.cursorPos();
+          const r = $('#surface').getBoundingClientRect();
+          view.zoomAt(f, r.left + cp.x * r.width, r.top + cp.y * r.height);
+        }
+        if (this.pinchZoomsView && this.cLast) view.panBy(c.x - this.cLast.x, c.y - this.cLast.y);
+        this.cLast = c;
+      }
+      return;
+    }
+    if (n >= 3) {
+      this.mode = 'three';
+      this.three.x += dx / n; this.three.y += dy / n;
+      if (!this.threeDone && Math.hypot(this.three.x, this.three.y) > 45) {
+        this.threeDone = true;
+        const { x, y } = this.three;
+        const a = Math.abs(y) > Math.abs(x) ? (y < 0 ? 'mission' : 'appwindows') : (x < 0 ? 'spaceright' : 'spaceleft');
+        send({ t: 'sys', a });
+        haptic('medium');
+      }
+    }
+  }
+
+  up(e, cancelled = false) {
+    if (!this.pts.has(e.pointerId)) return;
+    this.pts.delete(e.pointerId);
+    if (this.pts.size > 0) return;
+    clearTimeout(this.hold);
+    const dt = performance.now() - this.t0;
+    if (this.mode === 'drag') {
+      send({ t: 'btn', b: 0, d: false, n: 1 });
+      this.node.classList.remove('dragging');
+    } else if (this.mode === 'scroll') {
+      send({ t: 'sc', dx: 0, dy: 0, ph: 4, mph: 0 });
+      const v = this.vel.get();
+      startMomentum(v.x, v.y);
+    } else if (!this.mode && !cancelled && dt < 320 && this.moved < 10) {
+      if (this.maxN === 1) {
+        const now = performance.now();
+        const n = now - this.lastTap.t < 330 ? Math.min(this.lastTap.n + 1, 3) : 1;
+        this.lastTap = { t: now, n };
+        click(0, n);
+        haptic();
+        return;
+      }
+      if (this.maxN === 2) { click(1, 1); haptic(); }
+    }
+    this.threeDone = false;
+    this.lastTap = { t: 0, n: 0 };
+  }
+}
+
+/// Touching the screen itself: tap clicks there, drag scrolls, hold then drag drags, two fingers pinch-zoom or scroll.
+class DirectTouch {
+  constructor(node) {
+    this.node = node;
+    this.pts = new Map();
+    this.lastTap = { t: 0, n: 0, x: 0, y: 0 };
+    node.addEventListener('pointerdown', (e) => this.down(e));
+    node.addEventListener('pointermove', (e) => this.move(e));
+    node.addEventListener('pointerup', (e) => this.up(e));
+    node.addEventListener('pointercancel', (e) => this.up(e, true));
+  }
+
+  down(e) {
+    e.preventDefault();
+    this.node.setPointerCapture?.(e.pointerId);
+    stopMomentum();
+    if (this.pts.size === 0) {
+      this.mode = null; this.maxN = 0; this.moved = 0; this.vel = new Velocity();
+      this.t0 = performance.now();
+      this.start = { x: e.clientX, y: e.clientY };
+      clearTimeout(this.hold);
+      this.hold = setTimeout(() => {
+        if (this.pts.size === 1 && this.moved < 8 && !this.mode) {
+          this.mode = 'drag';
+          const n = view.toNorm(this.start.x, this.start.y);
+          send({ t: 'ma', x: n.x, y: n.y }); view.predictAbs(n.x, n.y);
+          withMods(() => send({ t: 'btn', b: 0, d: true, n: 1 }));
+          haptic('medium');
+        }
+      }, 420);
+    }
+    this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    this.maxN = Math.max(this.maxN, this.pts.size);
+    if (this.pts.size === 2) {
+      clearTimeout(this.hold);
+      if (this.mode === 'scroll') { send({ t: 'sc', dx: 0, dy: 0, ph: 4, mph: 0 }); }
+      if (this.mode !== 'drag') this.mode = null;
+      const pts = [...this.pts.values()];
+      this.c0 = centroid(pts); this.cLast = this.c0; this.d0 = spread(pts); this.dLast = this.d0;
+    }
+  }
+
+  move(e) {
+    const p = this.pts.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+    const n = this.pts.size;
+    if (n === 1 && this.maxN === 1) {
+      this.moved += Math.hypot(dx, dy);
+      if (!this.mode && this.moved > 8) { clearTimeout(this.hold); this.mode = view.zoomed() ? 'pan' : 'scroll'; this.scrollStarted = false; }
+      if (this.mode === 'drag') {
+        const q = view.toNorm(e.clientX, e.clientY);
+        send({ t: 'ma', x: q.x, y: q.y }); view.predictAbs(q.x, q.y);
+      } else if (this.mode === 'pan') {
+        view.panBy(dx, dy);
+      } else if (this.mode === 'scroll') {
+        const k = view.pointsPerPx() * prefs.scrollSpeed;
+        this.vel.add(dx * k, dy * k);
+        send({ t: 'sc', dx: dx * k, dy: dy * k, ph: this.scrollStarted ? 2 : 1, mph: 0 });
+        this.scrollStarted = true;
+      }
+      return;
+    }
+    if (n === 2) {
+      const pts = [...this.pts.values()];
+      const c = centroid(pts), d = spread(pts);
+      if (!this.mode) {
+        if (this.d0 > 0 && Math.abs(d / this.d0 - 1) > 0.07) this.mode = 'pinch';
+        else if (Math.hypot(c.x - this.c0.x, c.y - this.c0.y) > 8) { this.mode = 'scroll2'; this.scrollStarted = false; }
+      }
+      if (this.mode === 'pinch') {
+        view.zoomAt(d / (this.dLast || d), c.x, c.y);
+        view.panBy(c.x - this.cLast.x, c.y - this.cLast.y);
+      } else if (this.mode === 'scroll2') {
+        const k = view.pointsPerPx() * prefs.scrollSpeed;
+        const sdx = (c.x - this.cLast.x) * k, sdy = (c.y - this.cLast.y) * k;
+        this.vel.add(sdx, sdy);
+        send({ t: 'sc', dx: sdx, dy: sdy, ph: this.scrollStarted ? 2 : 1, mph: 0 });
+        this.scrollStarted = true;
+      }
+      this.dLast = d; this.cLast = c;
+    }
+  }
+
+  up(e, cancelled = false) {
+    if (!this.pts.has(e.pointerId)) return;
+    this.pts.delete(e.pointerId);
+    if (this.pts.size > 0) return;
+    clearTimeout(this.hold);
+    const dt = performance.now() - this.t0;
+    if (this.mode === 'drag') { send({ t: 'btn', b: 0, d: false, n: 1 }); return; }
+    if (this.mode === 'scroll' || this.mode === 'scroll2') {
+      send({ t: 'sc', dx: 0, dy: 0, ph: 4, mph: 0 });
+      const v = this.vel.get();
+      startMomentum(v.x, v.y);
+      return;
+    }
+    if (this.mode || cancelled || dt > 380) return;
+    const q = view.toNorm(this.start.x, this.start.y);
+    if (!q.inside) return;
+    if (this.maxN === 2) { click(1, 1, q); haptic(); return; }
+    const now = performance.now();
+    const near = Math.hypot(this.start.x - this.lastTap.x, this.start.y - this.lastTap.y) < 28;
+    const n = now - this.lastTap.t < 360 && near ? Math.min(this.lastTap.n + 1, 3) : 1;
+    this.lastTap = { t: now, n, x: this.start.x, y: this.start.y };
+    click(0, n, q);
+    haptic();
+  }
+}
+
+class StageInput {
+  constructor(node) {
+    // Both recognizers listen; only the one for the current mode acts.
+    this.direct = new DirectTouch(el('div'));
+    this.pad = new Trackpad(el('div'), { pinchZoomsView: true });
+    for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
+      node.addEventListener(type, (e) => {
+        if (e.target.closest('button')) return;
+        const r = prefs.mode === 'pointer' ? this.pad : this.direct;
+        r.node = node;
+        ({ pointerdown: r.down, pointermove: r.move, pointerup: r.up, pointercancel: (ev) => r.up(ev, true) })[type].call(r, e);
+      });
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Type box
+
+const live = { on: false, sent: '' };
+const SENTINEL = '\u200B';
+
+function composeInit() {
+  const ta = $('#composeText');
+  const liveBtn = $('#btnLive');
+  const chk = $('#chkReturn');
+  chk.checked = !!prefs.pressReturn;
+  chk.addEventListener('change', () => { prefs.pressReturn = chk.checked; savePrefs(); });
+
+  const clearBtn = $('#btnClear');
+  clearBtn.innerHTML = icon('close');
+  const showClear = () => clearBtn.classList.toggle('hidden', !ta.value.replace(SENTINEL, '').length);
+  clearBtn.addEventListener('mousedown', (e) => e.preventDefault()); // keep the phone keyboard open
+  clearBtn.addEventListener('click', () => { haptic(); clearBox(); ta.focus(); });
+
+  // Android keyboards sometimes put back the word they were still working on right after the box is
+  // cleared, so the sent text seems to stay. Anything that reappears just after sending is cleared again.
+  let justSent = '', justSentAt = 0;
+  function clearBox() {
+    if (live.on) resetLive(); else ta.value = '';
+    justSent = ''; showClear();
+  }
+
+  const sendBox = () => {
+    const s = ta.value.replace(/\n+$/, '');
+    if (!s.trim()) { ta.value = ''; showClear(); if (prefs.pressReturn) sendKey(CODES.return); return; }
+    send({ t: 'text', s, ret: !!prefs.pressReturn });
+    remember(s);
+    ta.value = '';
+    justSent = s; justSentAt = Date.now();
+    showClear();
+    haptic();
+  };
+  $('#btnSend').addEventListener('click', () => (live.on ? sendKey(CODES.return) : sendBox()));
+
+  liveBtn.addEventListener('click', () => {
+    live.on = !live.on;
+    liveBtn.setAttribute('aria-pressed', live.on);
+    ta.classList.toggle('live', live.on);
+    ta.placeholder = live.on ? 'Typing goes straight to the Mac' : 'Type or dictate here, then Send';
+    $('#btnSend').textContent = live.on ? 'Return' : 'Send';
+    resetLive();
+    ta.focus();
+  });
+
+  let shiftEnterAt = 0;
+  ta.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.shiftKey) shiftEnterAt = Date.now();
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      if (live.on) { flushLive(); sendKey(CODES.return); resetLive(); } else sendBox();
+    } else if (live.on && e.key === 'Tab') { e.preventDefault(); sendKey(CODES.tab); }
+    else if (live.on && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape'].includes(e.key)) {
+      e.preventDefault();
+      sendKey(CODES[{ ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Escape: 'esc' }[e.key]]);
+    }
+  });
+  ta.addEventListener('input', (e) => {
+    if (live.on) { flushLive(); showClear(); return; }
+    // Return pressed while the keyboard was still mid-word arrives as a new line rather than a key.
+    if (Date.now() - shiftEnterAt < 500) { showClear(); return; }
+    if (e.inputType === 'insertLineBreak' || (e.inputType === 'insertText' && e.data === '\n') || (/^insert(Text|CompositionText)$/.test(e.inputType) && /\n$/.test(ta.value))) {
+      sendBox(); return;
+    }
+    const v = ta.value.trim();
+    if (justSent && Date.now() - justSentAt < 1500 && v && justSent.includes(v)) { ta.value = ''; justSent = ''; }
+    showClear();
+  });
+  ta.addEventListener('compositionend', () => { if (live.on) flushLive(); });
+
+  initMic(ta, () => live.on, showClear);
+
+  function resetLive() {
+    live.sent = '';
+    ta.value = live.on ? SENTINEL : '';
+  }
+
+  // Sends only the difference since last time: backspaces for what changed, then the new text.
+  // This copes with autocorrect, predictive text and dictation rewriting words.
+  function flushLive() {
+    let v = ta.value;
+    let extraBs = 0;
+    if (!v.startsWith(SENTINEL)) { extraBs = live.sent.length === 0 ? 1 : 0; v = v.replace(SENTINEL, ''); } else v = v.slice(1);
+    const old = live.sent;
+    let p = 0;
+    while (p < old.length && p < v.length && old[p] === v[p]) p++;
+    const bs = [...old.slice(p)].length + extraBs;
+    const add = v.slice(p);
+    if (bs) send({ t: 'bs', n: bs });
+    if (add) send({ t: 'text', s: add });
+    live.sent = v;
+    if (!ta.value.startsWith(SENTINEL) || live.sent.length > 400) {
+      if (live.sent.length > 400) live.sent = '';
+      ta.value = SENTINEL + live.sent;
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+    }
+  }
+}
+
+// Dictation with the browser's own speech recognition. Unlike the phone keyboard's mic, which gives up
+// after a pause, this keeps listening (restarting itself) until the mic button is tapped again.
+function initMic(ta, isLive, changed) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const btn = $('#btnMic'), status = $('#micStatus');
+  if (!SR) return;
+  btn.classList.remove('hidden');
+  btn.innerHTML = icon('mic');
+  let rec = null, wanted = false;
+
+  const setUI = (on) => {
+    btn.setAttribute('aria-pressed', on);
+    status.classList.toggle('hidden', !on);
+    if (on) status.textContent = 'Listening…';
+  };
+  const addText = (text) => {
+    text = text.trim();
+    if (!text) return;
+    if (isLive()) { send({ t: 'text', s: text + ' ' }); return; }
+    const v = ta.value;
+    ta.value = v + (v && !/\s$/.test(v) ? ' ' : '') + text;
+    ta.scrollTop = ta.scrollHeight;
+    changed();
+  };
+  const start = () => {
+    rec = new SR();
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.lang = navigator.language || 'en-US';
+    rec.onresult = (e) => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) addText(r[0].transcript); else interim += r[0].transcript;
+      }
+      status.textContent = interim ? interim : 'Listening…';
+    };
+    rec.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') {
+        wanted = false;
+        toast(e.error === 'audio-capture' ? 'No microphone available' : 'Allow the microphone for this page to dictate', { error: true });
+      }
+    };
+    rec.onend = () => {
+      if (wanted && !document.hidden) setTimeout(() => { if (wanted) { try { start(); } catch { stop(); } } }, 120);
+      else setUI(false);
+    };
+    rec.start();
+    setUI(true);
+  };
+  const stop = () => { wanted = false; try { rec?.stop(); } catch {} setUI(false); };
+  btn.addEventListener('mousedown', (e) => e.preventDefault());
+  btn.addEventListener('click', () => {
+    haptic();
+    if (wanted) { stop(); return; }
+    wanted = true;
+    try { start(); } catch { wanted = false; toast('Dictation couldn\'t start', { error: true }); }
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && wanted) stop(); });
+  on('panel', (name) => { if (name !== 'compose' && wanted) stop(); });
+}
+
+function remember(s) {
+  prefs.history = [s, ...prefs.history.filter((h) => h !== s)].slice(0, 100);
+  savePrefs();
+}
+
+export function resendHistory(s) { send({ t: 'text', s, ret: !!prefs.pressReturn }); remember(s); }
+
+// ---------------------------------------------------------------------------------------------
+// Panels
+
+// Phones on their side: the controls live in a column beside the screen, so a panel is always shown.
+const landscape = matchMedia('(orientation: landscape) and (max-height: 520px)');
+landscape.addEventListener('change', () => { if (landscape.matches && prefs.panel === 'none') setPanel('trackpad'); });
+
+export function setPanel(name) {
+  const same = !landscape.matches && prefs.panel === name && !$('#' + name).classList.contains('hidden');
+  for (const p of ['trackpad', 'keyboard', 'compose']) $('#' + p).classList.toggle('hidden', same || p !== name);
+  document.querySelectorAll('#tabs [data-tab]').forEach((t) => t.classList.toggle('active', !same && t.dataset.tab === name));
+  prefs.panel = same ? 'none' : name;
+  savePrefs();
+  if (name === 'keyboard' && !keyboardBuilt) buildKeyboard();
+  if (name === 'compose' && !same) setTimeout(() => $('#composeText').focus(), 50);
+  if (name !== 'compose' || same) $('#composeText').blur();
+  document.getElementById('app').dataset.panel = prefs.panel;
+  emit('panel', prefs.panel);
+  emit('layout');
+}
+
+export function initControls() {
+  new Trackpad($('#trackpad'));
+  new StageInput($('#stage'));
+  composeInit();
+  renderToolbar();
+  document.querySelectorAll('#tabs [data-tab]').forEach((t) => t.addEventListener('click', () => { haptic(); setPanel(t.dataset.tab); }));
+  const start = prefs.panel === 'none' ? 'trackpad' : prefs.panel;
+  prefs.panel = '';
+  setPanel(start);
+  // Let go of everything if the page goes to the background mid-gesture.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { stopMomentum(); for (const m of MODS) mod[m] = 0; refreshMods(); send({ t: 'release' }); }
+  });
+}
+
+export { app };
