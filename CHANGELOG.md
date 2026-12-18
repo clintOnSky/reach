@@ -4,6 +4,13 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.1.1 · 2026-12-18
+
+### Fixed
+- **Screenshot works from the phone.** It used to press the Mac's drag-to-pick screenshot shortcut, which waited for a
+  drag on the Mac and left the picture on the Mac's clipboard. Reach now takes the screenshot itself and sends it to
+  the phone, where you can save, share or copy it, or copy it on the Mac or save it to the Mac's screenshot folder.
+
 ## 1.1.0 · 2026-12-18
 
 ### New

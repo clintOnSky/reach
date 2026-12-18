@@ -156,7 +156,7 @@ export const ITEMS = {
   interrupt: { label: '⌃C', combo: 'ctrl+c', title: 'Stop (terminal)' }, spotlight: { icon: 'search', sys: 'spotlight', title: 'Spotlight' },
   mission: { icon: 'mission', sys: 'mission', title: 'Mission Control' }, desktop: { icon: 'desktop', sys: 'desktop', title: 'Show desktop' },
   spaceleft: { icon: 'spaceL', sys: 'spaceleft', title: 'Desktop to the left' }, spaceright: { icon: 'spaceR', sys: 'spaceright', title: 'Desktop to the right' },
-  screenshot: { icon: 'shot', sys: 'screenshot', title: 'Screenshot to clipboard' },
+  screenshot: { icon: 'shot', shot: true, title: 'Screenshot' },
   volup: { icon: 'volUp', media: 'volup', repeat: true, title: 'Volume up' }, voldown: { icon: 'volDown', media: 'voldown', repeat: true, title: 'Volume down' },
   mute: { icon: 'mute', media: 'mute', title: 'Mute' }, play: { icon: 'play', media: 'play', title: 'Play / pause' },
   lock: { icon: 'lock', sys: 'lock', title: 'Lock the Mac' },
@@ -167,6 +167,7 @@ function runItem(item) {
   else if (item.combo) sendCombo(item.combo);
   else if (item.sys) send({ t: 'sys', a: item.sys });
   else if (item.media) send({ t: 'media', k: item.media });
+  else if (item.shot) send({ t: 'shot' });
 }
 
 /// Keys in the scrolling toolbar only act once it's clear the finger isn't swiping the row:

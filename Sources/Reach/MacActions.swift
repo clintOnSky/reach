@@ -96,8 +96,6 @@ enum MacActions {
             case "spaceright": input.key(CGKeyCode(kVK_RightArrow), mods: ["ctrl"])
             case "spotlight": input.key(CGKeyCode(kVK_Space), mods: ["cmd"])
             case "desktop": input.key(CGKeyCode(kVK_F11), mods: ["fn"])
-            case "screenshot": input.key(CGKeyCode(kVK_ANSI_4), mods: ["ctrl", "shift", "cmd"])
-            case "screenshotfile": input.key(CGKeyCode(kVK_ANSI_4), mods: ["shift", "cmd"])
             case "forcequit": input.key(CGKeyCode(kVK_Escape), mods: ["opt", "cmd"])
             case "launchpad": DispatchQueue.main.async { _ = open(bundleID: "com.apple.apps.launcher") ?? open(bundleID: "com.apple.launchpad.launcher") }
             case "release": input.releaseAllKeys()

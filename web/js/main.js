@@ -2,7 +2,7 @@
 import { app, prefs, savePrefs, send, haptic, toast, $, el, icon, token, deviceName, on } from './core.js';
 import * as view from './view.js';
 import { initControls, setPanel } from './controls.js';
-import { initSheets, initFiles, onApps, onIcons, onMenus, onClip, toggleSound, closeSheet } from './sheets.js';
+import { initSheets, initFiles, onApps, onIcons, onMenus, onClip, onShot, toggleSound, closeSheet } from './sheets.js';
 import { pushAudio, startAudio, audioRunning } from './audio.js';
 
 const overlay = $('#overlay');
@@ -115,6 +115,7 @@ function onText(text) {
     case 'pong': app.rtt = performance.now() - m.ts; lastPong = performance.now(); setDot(app.rtt > 150 ? 'slow' : 'ok'); break;
     case 'state': setLocked(m.locked); break;
     case 'clip': onClip(m); break;
+    case 'shot': onShot(m); break;
     case 'apps': onApps(m); break;
     case 'icons': onIcons(m); break;
     case 'menus': onMenus(m); break;

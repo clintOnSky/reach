@@ -14,7 +14,7 @@ export function openSheet(name) {
   sheet.classList.remove('hidden');
   scrim.classList.remove('hidden');
   ({ apps: showApps, commands: showCommands, more: showMore, history: showHistory, toolbar: showToolbarEditor,
-    settings: showSettings, clipboard: showClipboard, shortcuts: showShortcuts })[name]?.();
+    settings: showSettings, clipboard: showClipboard, shortcuts: showShortcuts, shot: showShot })[name]?.();
 }
 
 let closing = 0;
@@ -227,8 +227,7 @@ function showMore() {
       tile('mission', 'Mission Control', () => sys('mission')), tile('apps', 'App windows', () => sys('appwindows')),
       tile('desktop', 'Desktop', () => sys('desktop')), tile('spaceL', 'Desktop left', () => sys('spaceleft')),
       tile('spaceR', 'Desktop right', () => sys('spaceright')), tile('launch', 'Launchpad', () => sys('launchpad')),
-      tile('search', 'Spotlight', () => sys('spotlight')), tile('shot', 'Screenshot', () => sys('screenshot')),
-      tile('shot', 'Screenshot file', () => sys('screenshotfile')),
+      tile('search', 'Spotlight', () => sys('spotlight')), tile('shot', 'Screenshot', takeShot),
     ));
 
   // Displays
@@ -290,6 +289,51 @@ function seg(options, value, onChange) {
     box.append(b);
   }
   return box;
+}
+
+// ---- Screenshot ----
+
+let shot = null; // {url, blob, name, folder}
+
+/// Reach on the Mac takes the picture itself and sends it here.
+export function takeShot() {
+  send({ t: 'shot' });
+  toast('Taking a screenshot…', { ms: 1200 });
+}
+
+export function onShot(msg) {
+  const bin = atob(msg.img), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  if (shot) URL.revokeObjectURL(shot.url);
+  const blob = new Blob([bytes], { type: 'image/png' });
+  shot = { blob, url: URL.createObjectURL(blob), name: msg.name || 'Screenshot.png', folder: msg.folder || 'Desktop' };
+  openSheet('shot');
+}
+
+function showShot() {
+  title('Screenshot');
+  if (!shot) { body.append(el('div', { class: 'clip-preview' }, 'No screenshot yet')); return; }
+  const file = new File([shot.blob], shot.name, { type: 'image/png' });
+  const canShare = !!navigator.canShare?.({ files: [file] });
+  const save = () => {
+    const a = el('a', { href: shot.url, download: shot.name });
+    document.body.append(a); a.click(); a.remove();
+  };
+  const copy = async () => {
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': shot.blob })]); toast('Copied to this phone'); }
+    catch { toast('The phone wouldn\'t allow copying the image', { error: true }); }
+  };
+  const share = async () => { try { await navigator.share({ files: [file] }); } catch {} };
+  const pill = (label, fn, primary) => el('button', { class: 'pill' + (primary ? ' primary' : ''), style: { flex: 1 }, onclick: () => { haptic(); fn(); } }, label);
+  const row = (...kids) => el('div', { class: 'shot-row' }, ...kids);
+  body.append(
+    el('img', { class: 'shot-preview', src: shot.url, alt: 'Screenshot of the Mac' }),
+    el('div', { class: 'section' }, 'On this phone'),
+    row(pill('Save', save, true), canShare ? pill('Share', share) : null, pill('Copy', copy)),
+    el('div', { class: 'section' }, 'On the Mac'),
+    row(pill('Copy', () => send({ t: 'shotkeep', a: 'clip' })), pill('Save to ' + shot.folder, () => send({ t: 'shotkeep', a: 'file' }))),
+    row(pill('Take another', takeShot)),
+  );
 }
 
 // ---- Clipboard ----

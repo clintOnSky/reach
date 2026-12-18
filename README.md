@@ -61,6 +61,10 @@ If the network changes (Tailscale connects, Wi‑Fi switches), Reach restarts it
   Safari and other protected video: macOS blacks that video out while anything captures the screen, Reach included.
   Tap the button again to see the screen. The phone remembers the choice.
 - **Key row:** swipe it sideways to scroll; a key only fires if your finger didn't move. Hold a key to keep it down or to repeat it.
+- **Screenshot (More → Windows, or a key you add to the key row):** Reach takes a picture of the screen you're
+  viewing and sends it to the phone. Save, share or copy it there, or copy it on the Mac or save it to the Mac's
+  screenshot folder (the Desktop unless you picked another in the Screenshot app). For a drag-to-pick area, add
+  the "Screenshot area" shortcut (⇧⌘4).
 - **Your own shortcuts:** tap **+** at the end of the key row. Pick modifiers and a key, give it a name, try it on the Mac, then add it. Quick-add chips cover common ones (Find, New tab, Spotlight, Screenshot area…).
 - **Type:** the text stays in the box after you send it; × clears it. The 🎤 button keeps dictating until you tap it again, so it doesn't stop on pauses the way the phone keyboard's mic can. Android asks for microphone access the first time.
 - **Sheets:** drag the handle down to close (sideways in landscape), or tap outside.

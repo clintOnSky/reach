@@ -641,6 +641,9 @@ final class Session: WebSocketDelegate {
     /// Remote only: the phone works as a remote and the screen isn't captured. Protected video (the Apple TV app,
     /// Netflix in Safari…) goes black on the Mac while anything captures the screen, so this lets it play.
     var remote = false
+    /// The last screenshot, kept so the phone can then copy or save it on the Mac.
+    private var lastShot: (png: Data, name: String)?
+    private var shooting = false
     private var lastLocked: Bool?
 
     init(ws: WebSocket, server: ReachServer, ip: String) {
@@ -826,6 +829,36 @@ final class Session: WebSocketDelegate {
                 }
             default:
                 if control { MacActions.system(a) }
+            }
+        case "shot":
+            guard !shooting else { break }
+            shooting = true
+            let display = displayID
+            Task {
+                let png = try? await Screenshot.take(display: display)
+                DispatchQueue.main.async {
+                    self.shooting = false
+                    guard let png else {
+                        self.send(["t": "error", "msg": "Couldn't take a screenshot. Check that Reach has Screen Recording permission on the Mac."])
+                        return
+                    }
+                    let name = Screenshot.name()
+                    self.lastShot = (png, name)
+                    self.send(["t": "shot", "img": png.base64EncodedString(), "name": name,
+                               "folder": FileManager.default.displayName(atPath: Screenshot.folder.path)])
+                }
+            }
+        case "shotkeep":
+            guard let shot = lastShot else { toast("Take the screenshot again"); break }
+            if (o["a"] as? String) == "file" {
+                if let url = try? Screenshot.save(shot.png, name: shot.name) {
+                    toast("Saved on the Mac in \(FileManager.default.displayName(atPath: url.deletingLastPathComponent().path))")
+                } else {
+                    toast("Couldn't save it on the Mac")
+                }
+            } else {
+                Clipboard.shared.setImage(shot.png)
+                toast("Copied on the Mac")
             }
         case "clip":
             if let text = o["text"] as? String {
