@@ -75,6 +75,12 @@ svg { display: block; }
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); z-index: 2;
 }
 .float-btn svg { width: 22px; height: 22px; }
+.full-ctl {
+  position: absolute; right: calc(var(--safe-r) + 12px); bottom: calc(var(--safe-b) + 12px);
+  display: flex; gap: 10px; z-index: 2; transition: opacity .35s ease;
+}
+.full-ctl .float-btn { position: static; }
+.full-ctl.idle { opacity: 0; pointer-events: none; }
 
 /* Deck */
 #deck { background: var(--panel); border-top: 1px solid var(--line); z-index: 3; padding-left: var(--safe-l); padding-right: var(--safe-r); }
@@ -320,7 +326,8 @@ svg { display: block; }
     padding-right: 0; padding-left: var(--safe-l); animation-name: sheetInL;
   }
   .grabber { display: none; }
-  #app.controls-left .float-btn { right: auto; left: calc(var(--safe-l) + 12px); }
+  #app.controls-left .float-btn, #app.controls-left .full-ctl { right: auto; left: calc(var(--safe-l) + 12px); }
+  #app.controls-left .full-ctl .float-btn { left: auto; }
 }
 @keyframes sheetInR { from { transform: translateX(40px); opacity: 0; } }
 @keyframes sheetInL { from { transform: translateX(-40px); opacity: 0; } }

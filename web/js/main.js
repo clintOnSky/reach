@@ -191,6 +191,39 @@ function renderSound() {
   b.classList.toggle('on', !!prefs.sound);
 }
 
+// ---- Full screen ----
+// Hides Reach's controls and, where the browser allows it, the browser's own bars and the phone's
+// status bar too. The buttons fade after a few seconds and come back on any touch; touches still
+// reach the Mac. Android's back gesture also leaves.
+function initFull() {
+  const appEl = $('#app'), ctl = $('#fullCtl'), fillBtn = $('#btnFill');
+  let idleTimer = 0;
+  const poke = () => { ctl.classList.remove('idle'); clearTimeout(idleTimer); idleTimer = setTimeout(() => ctl.classList.add('idle'), 3000); };
+  const renderFill = () => {
+    const on = view.filling();
+    fillBtn.innerHTML = icon(on ? 'fit' : 'fill');
+    fillBtn.setAttribute('aria-label', on ? 'Fit the whole screen' : 'Fill the screen');
+  };
+  const isFull = () => appEl.classList.contains('full');
+  async function enter() {
+    appEl.classList.add('full'); ctl.classList.remove('hidden'); renderFill(); poke(); keepAwake();
+    const root = document.documentElement;
+    try { await (root.requestFullscreen?.({ navigationUI: 'hide' }) ?? root.webkitRequestFullscreen?.()); } catch {}
+  }
+  function leave() {
+    if (!isFull()) return;
+    appEl.classList.remove('full'); ctl.classList.add('hidden'); clearTimeout(idleTimer);
+    if (view.filling()) view.setFill(false);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+  $('#btnFull').addEventListener('click', () => { haptic(); enter(); });
+  $('#btnShowDeck').addEventListener('click', () => { haptic(); leave(); });
+  fillBtn.addEventListener('click', () => { haptic(); view.setFill(!view.filling()); renderFill(); poke(); });
+  // Leaving the browser's full screen (back gesture, Esc) leaves Reach's too.
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) leave(); });
+  $('#stage').addEventListener('pointerdown', () => { if (isFull()) poke(); }, true);
+}
+
 function initBar() {
   const TAB_ICONS = { 'ic-pad': 'pad', 'ic-kbd': 'kbd', 'ic-type': 'type', 'ic-apps': 'apps', 'ic-cmd': 'cmd', 'ic-more': 'more' };
   document.querySelectorAll('#tabs .ic').forEach((i) => {
@@ -213,8 +246,7 @@ function initBar() {
   $('#btnShowDeck').innerHTML = icon('unfull');
   $('#btnZoomReset').innerHTML = icon('fit');
   $('#btnZoomReset').addEventListener('click', () => { haptic(); view.resetZoom(); });
-  $('#btnFull').addEventListener('click', () => { haptic(); $('#app').classList.add('full'); $('#btnShowDeck').classList.remove('hidden'); });
-  $('#btnShowDeck').addEventListener('click', () => { haptic(); $('#app').classList.remove('full'); $('#btnShowDeck').classList.add('hidden'); });
+  initFull();
   $('#btnUnlock').addEventListener('click', () => { haptic(); send({ t: 'sys', a: 'unlock' }); });
   $('#macName').addEventListener('click', () => {
     const d = view.currentDisplay();

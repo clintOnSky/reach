@@ -119,9 +119,23 @@ export function layout() {
   fit.x = Math.round((sw - fit.w) / 2); fit.y = Math.round((sh - fit.h) / 2);
   surface.style.width = fit.w + 'px';
   surface.style.height = fit.h + 'px';
+  // Filling only makes sense in landscape; upright, the screen is fitted again until the phone turns back.
+  if (fillOn) { if (sw > sh) cover(); else { zoom.s = 1; zoom.tx = zoom.ty = 0; apply(); } return; }
   clampZoom();
   apply();
 }
+
+let fillOn = false;
+function cover() {
+  const sw = stage.clientWidth, sh = stage.clientHeight;
+  const s = Math.max(sw / fit.w, sh / fit.h);
+  zoom.s = s; zoom.tx = (sw - fit.w * s) / 2 - fit.x; zoom.ty = (sh - fit.h * s) / 2 - fit.y;
+  clampZoom();
+  apply();
+}
+/// Fills the phone screen with the Mac's (no black bars; the edges are cropped), or fits it again.
+export function setFill(on) { if (on) { fillOn = true; cover(); } else resetZoom(); }
+export const filling = () => fillOn;
 
 function apply() {
   surface.style.transform = `translate(${fit.x + zoom.tx}px, ${fit.y + zoom.ty}px) scale(${zoom.s})`;
@@ -161,7 +175,7 @@ export function panBy(dx, dy) {
   apply();
 }
 
-export function resetZoom() { zoom.s = 1; zoom.tx = 0; zoom.ty = 0; apply(); }
+export function resetZoom() { fillOn = false; zoom.s = 1; zoom.tx = 0; zoom.ty = 0; apply(); }
 export const zoomed = () => zoom.s > 1.01;
 
 /// Screen position (client px) → normalized position on the Mac display (0…1).
