@@ -54,8 +54,8 @@ TV mode shows only the Mac's screen, for a TV (or a spare tablet) used as a moni
 turn it on by themselves; anything else can turn it on in More › Settings › TV.
 1. Install a browser on the TV (Android TV has none built in), for example TV Bro from the Play Store.
 2. Open the setup page's address on the TV: it's the link Reach's menu copies, typed into the TV's browser. Install
-   the certificate as for Android above (Settings › Device preferences › Security & restrictions on most TVs). Some
-   TVs hide the certificate setting; on those, Reach can't open in that browser.
+   the certificate as for Android above (look under the TV's Settings › Security; the place varies by TV). Some
+   TVs have no certificate setting at all; on those, Reach can't open in that browser.
 3. Open Reach and enter the 6-digit code from the Mac's menu bar with the remote.
 
 On the remote: **OK** opens big buttons for play/pause, back and forward, previous and next, the Mac's volume,
