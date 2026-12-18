@@ -4,6 +4,13 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.1.3 · 2026-12-18
+
+### Fixed
+- **Typing in landscape keeps the tabs and the Send button on screen.** With the phone keyboard up, the Trackpad /
+  Keys / Type / More row was hidden and Send was pushed past the edge. The row now stays (as compact icons), Send is
+  pinned to the right edge, "Press Return" shortens to "Return", and if the chips still don't fit they scroll sideways.
+
 ## 1.1.2 · 2026-12-18
 
 ### Fixed

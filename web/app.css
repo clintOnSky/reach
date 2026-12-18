@@ -343,12 +343,22 @@ svg { display: block; }
      column then, so it stays in view: Android puts each letter at the start of a box it can't see. */
   @media (max-height: 300px) {
     #app.typing { grid-template-rows: 0 minmax(0, 1fr); }
-    #app.typing #bar, #app.typing .toolbar, #app.typing #tabs { display: none; }
+    #app.typing #bar, #app.typing .toolbar { display: none; }
+    #app.typing #tabs { padding: 0 2px calc(var(--safe-b)); }
+    #app.typing .tab { padding: 2px 0; }
+    #app.typing .tab .ic svg { width: 20px; height: 20px; }
     #app.typing #compose { padding-top: 4px; gap: 4px; overflow: hidden; }
     #app.typing .compose-box { flex: 1; min-height: 0; display: flex; flex-direction: column; }
     #app.typing #composeText { flex: 1; min-height: 32px; max-height: none; height: auto; padding-top: 6px; padding-bottom: 6px; }
-    #app.typing .compose-row { flex-wrap: nowrap; padding-bottom: 2px; white-space: nowrap; }
     #app.typing .mic-status { min-height: 0; }
+    /* One line: the chips scroll sideways if they don't fit, and Send stays pinned to the right edge. */
+    #app.typing .compose-row { flex-wrap: nowrap; padding-bottom: 2px; white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
+    #app.typing .compose-row::-webkit-scrollbar { display: none; }
+    #app.typing .compose-row > * { flex: none; }
+    #app.typing .compose-row .grow { flex: 1; }
+    #app.typing .chip { height: 30px; padding: 0 10px; }
+    #app.typing .chip .press { display: none; }
+    #app.typing #btnSend { position: sticky; right: 0; height: 32px; box-shadow: -10px 0 8px -2px var(--panel); }
   }
 
   /* Sheets open over the controls column instead of covering the screen. */
