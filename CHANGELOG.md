@@ -4,6 +4,14 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.1.0 · 2026-12-18
+
+### New
+- **Remote.** A button in the top bar turns Reach into a remote for watching on the Mac: the Mac's screen and sound
+  aren't sent, so the Apple TV app and other protected video keep playing instead of going black. The screen area
+  shows play/pause, back/forward, previous/next, volume, mute, Esc, full screen and Space; the trackpad and keys
+  still work. Tap it again to see the screen.
+
 ## 1.0.1 · 2026-12-18
 
 ### Fixed

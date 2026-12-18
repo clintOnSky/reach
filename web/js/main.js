@@ -77,7 +77,7 @@ function connect() {
     retry = 0;
     lastPong = performance.now();
     send({ t: 'hello', token: token.get(), name: deviceName(), h264: view.canDecodeH264(), quality: prefs.quality,
-      audio: prefs.sound && audioRunning(), display: prefs.display || 0, takeover: false });
+      audio: prefs.sound && audioRunning(), display: prefs.display || 0, remote: !!prefs.remote, takeover: false });
   };
   ws.onmessage = (e) => (typeof e.data === 'string' ? onText(e.data) : onBinary(e.data));
   ws.onclose = () => {
@@ -191,6 +191,63 @@ function renderSound() {
   b.classList.toggle('on', !!prefs.sound);
 }
 
+// ---- Remote ----
+// Remote only: the Mac stops capturing its screen and sound, and the screen area becomes a media remote.
+// Protected video (the Apple TV app, Netflix in Safari…) goes black on the Mac while its screen is captured.
+function initRemote() {
+  const btn = $('#btnRemote'), pad = $('#remotePad');
+  btn.innerHTML = icon('remote');
+  // Buttons that keep going while held (volume, skipping).
+  const button = (ic, label, act, { big = false, repeat = false, text = '' } = {}) => {
+    const b = el('button', { class: 'r-btn' + (big ? ' big' : ''), 'aria-label': label, title: label });
+    b.innerHTML = icon(ic) + (text ? `<span>${text}</span>` : '');
+    let timer = 0;
+    const stop = () => { clearTimeout(timer); timer = 0; b.classList.remove('down'); };
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); haptic(); act(); b.classList.add('down');
+      if (repeat) { const go = (ms) => { timer = setTimeout(() => { act(); go(110); }, ms); }; go(450); }
+    });
+    for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, stop);
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+    return b;
+  };
+  const media = (k) => () => send({ t: 'media', k });
+  const key = (code, mods = []) => () => send({ t: 'key', code, mods });
+  pad.querySelector('.remote-main').append(
+    button('back', 'Back (←)', key(123), { repeat: true }),
+    button('playPause', 'Play / pause', media('play'), { big: true }),
+    button('fwd', 'Forward (→)', key(124), { repeat: true }));
+  $('#remoteRow1').append(
+    button('prev', 'Previous', media('prev')),
+    button('volDown', 'Volume down', media('voldown'), { repeat: true }),
+    button('mute', 'Mute', media('mute')),
+    button('volUp', 'Volume up', media('volup'), { repeat: true }),
+    button('next', 'Next', media('next')));
+  $('#remoteRow2').append(
+    button('close', 'Esc', key(53), { text: 'Esc' }),
+    button('full', 'Full screen (⌃⌘F)', key(3, ['ctrl', 'cmd']), { text: 'Full screen' }),
+    button('play', 'Space', key(49), { text: 'Space' }));
+
+  const apply = () => {
+    const on = !!prefs.remote;
+    $('#app').classList.toggle('remote', on);
+    pad.classList.toggle('hidden', !on);
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', on);
+    if (on) view.resetVideo();
+    view.layout();
+  };
+  btn.addEventListener('click', () => {
+    haptic();
+    prefs.remote = !prefs.remote;
+    savePrefs();
+    apply();
+    send({ t: 'remote', on: prefs.remote });
+    toast(prefs.remote ? 'Remote on' : 'Showing the Mac\'s screen');
+  });
+  apply();
+}
+
 // ---- Full screen ----
 // Hides Reach's controls and, where the browser allows it, the browser's own bars and the phone's
 // status bar too. The buttons fade after a few seconds and come back on any touch; touches still
@@ -247,6 +304,7 @@ function initBar() {
   $('#btnZoomReset').innerHTML = icon('fit');
   $('#btnZoomReset').addEventListener('click', () => { haptic(); view.resetZoom(); });
   initFull();
+  initRemote();
   $('#btnUnlock').addEventListener('click', () => { haptic(); send({ t: 'sys', a: 'unlock' }); });
   $('#macName').addEventListener('click', () => {
     const d = view.currentDisplay();

@@ -21,6 +21,7 @@
       <span id="dot" class="dot"></span><span id="macLabel">Reach</span>
     </button>
     <div class="bar-actions">
+      <button id="btnRemote" class="icon-btn" aria-pressed="false" aria-label="Remote" title="Remote: control playback without sending the screen"></button>
       <button id="btnSwap" class="icon-btn land-only" aria-label="Move the controls to the other side" title="Move the controls to the other side"></button>
       <button id="btnSound" class="icon-btn" aria-label="Sound" title="Mac sound"></button>
       <button id="btnZoomReset" class="icon-btn hidden" aria-label="Reset zoom" title="Fit screen"></button>
@@ -36,6 +37,13 @@
     <div id="lockedBanner" class="banner hidden">
       <span>Your Mac is locked</span>
       <button id="btnUnlock" class="pill">Unlock</button>
+    </div>
+    <div id="remotePad" class="remote-pad hidden">
+      <div class="remote-main"></div>
+      <div class="remote-row" id="remoteRow1"></div>
+      <div class="remote-row" id="remoteRow2"></div>
+      <p class="remote-note">The Mac's screen isn't sent, so Apple TV and other protected video keep playing on it.
+        The trackpad and keys still work.</p>
     </div>
     <div id="fullCtl" class="full-ctl hidden">
       <button id="btnFill" class="float-btn land-only" aria-label="Fill the screen"></button>

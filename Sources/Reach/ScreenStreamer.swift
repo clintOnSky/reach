@@ -98,6 +98,7 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
         if let s = stream {
             stream = nil
             try? await s.stopCapture()
+            log("capture stopped")
         }
         videoQueue.sync {
             if let session { VTCompressionSessionInvalidate(session) }

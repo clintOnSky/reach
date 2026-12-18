@@ -75,6 +75,26 @@ svg { display: block; }
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); z-index: 2;
 }
 .float-btn svg { width: 22px; height: 22px; }
+/* Remote only: the screen area becomes a media remote. */
+#app.remote #surface, #app.remote #btnSound, #app.remote #btnFull, #app.remote #btnZoomReset { display: none; }
+.remote-pad {
+  position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: clamp(10px, 3vh, 22px); padding: 12px 16px; background: radial-gradient(120% 90% at 50% 40%, #141a2b, #07080c);
+}
+.remote-main, .remote-row { display: flex; align-items: center; justify-content: center; gap: clamp(8px, 3vw, 18px); flex-wrap: wrap; }
+.r-btn {
+  min-width: 52px; height: 52px; padding: 0 14px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  background: var(--raised); border: 1px solid var(--line); color: var(--text); font-size: 14px; touch-action: none;
+  transition: transform .08s ease, filter .08s ease;
+}
+.r-btn svg { width: 24px; height: 24px; }
+.remote-main .r-btn { width: 64px; height: 64px; padding: 0; }
+.remote-main .r-btn svg { width: 30px; height: 30px; }
+.remote-main .r-btn.big { width: 92px; height: 92px; background: var(--accent); color: #04121f; border: 0; }
+.remote-main .r-btn.big svg { width: 40px; height: 40px; }
+.r-btn.down { transform: scale(.93); filter: brightness(1.25); }
+.remote-note { margin: 0; max-width: 34em; text-align: center; font-size: 12px; line-height: 1.4; color: var(--dim); }
+@media (max-height: 300px) { .remote-note { display: none; } }
 .full-ctl {
   position: absolute; right: calc(var(--safe-r) + 12px); bottom: calc(var(--safe-b) + 12px);
   display: flex; gap: 10px; z-index: 2; transition: opacity .35s ease;

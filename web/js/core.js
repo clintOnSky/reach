@@ -31,6 +31,7 @@ const DEFAULTS = {
   pressReturn: false,
   paneH: 230,
   controlsSide: 'right',   // landscape: which side the controls column sits on
+  remote: false,           // remote only: no screen or sound from the Mac, so protected video keeps playing there
 };
 
 export const prefs = (() => {
@@ -158,6 +159,10 @@ const P = {
   launch: '<circle cx="6" cy="6" r="1.6"/><circle cx="12" cy="6" r="1.6"/><circle cx="18" cy="6" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/><circle cx="6" cy="18" r="1.6"/><circle cx="12" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/>',
   history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
   check: '<path d="M5 12l5 5 9-10"/>',
+  remote: '<rect x="7" y="2.5" width="10" height="19" rx="3"/><circle cx="12" cy="8" r="2"/><path d="M10 13.5h4M10 16.5h4"/>',
+  playPause: '<path d="M3.5 6l8 6-8 6z"/><path d="M15.5 6v12M20 6v12"/>',
+  back: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 3.5v4h4"/><path d="M12.5 9.5L10 12l2.5 2.5M16 9.5L13.5 12l2.5 2.5"/>',
+  fwd: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 3.5v4h-4"/><path d="M11.5 9.5L14 12l-2.5 2.5M8 9.5l2.5 2.5L8 14.5"/>',
   forceQuit: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
 };
 

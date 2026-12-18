@@ -646,7 +646,7 @@ class StageInput {
     this.pad = new Trackpad(el('div'), { pinchZoomsView: true });
     for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
       node.addEventListener(type, (e) => {
-        if (e.target.closest('button')) return;
+        if (e.target.closest('button') || e.target.closest('#remotePad')) return;
         const r = prefs.mode === 'pointer' ? this.pad : this.direct;
         r.node = node;
         ({ pointerdown: r.down, pointermove: r.move, pointerup: r.up, pointercancel: (ev) => r.up(ev, true) })[type].call(r, e);

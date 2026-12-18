@@ -418,6 +418,7 @@ final class ReachServer: ObservableObject {
     fileprivate func startStream(for s: Session) {
         let display = s.displayID
         Input.shared.queue.async { Input.shared.bounds = CGDisplayBounds(display) }
+        guard !s.remote else { return }
         waitingForKey = false
         keyRequested = false
         // Without permission, asking ScreenCaptureKit would pop a system prompt on the Mac mid-session; the menu's
@@ -430,13 +431,28 @@ final class ReachServer: ObservableObject {
             do {
                 try await streamer.start(display: display, quality: s.quality, jpeg: s.jpeg,
                                          audio: s.audio && Settings.shared.allowSound && !useTap(for: s))
-                DispatchQueue.main.async { self.applySound(for: s) }
+                DispatchQueue.main.async {
+                    // Remote only was turned on while the capture was starting.
+                    if s.remote, self.active === s { self.streamer.stop() } else { self.applySound(for: s) }
+                }
             } catch {
                 let msg = CGPreflightScreenCaptureAccess()
                     ? "Couldn't capture the screen: \(error.localizedDescription)"
                     : "Reach needs Screen Recording permission. On the Mac: System Settings › Privacy & Security › Screen & System Audio Recording."
                 DispatchQueue.main.async { s.send(["t": "error", "msg": msg]) }
             }
+        }
+    }
+
+    /// Remote only on: stop capturing the screen and sound, so protected video plays on the Mac. Off: stream again.
+    fileprivate func applyRemote(for s: Session) {
+        guard active === s else { return }
+        if s.remote {
+            streamer.stop()
+            stopTap()
+            log("\(s.name): remote only, the screen isn't captured")
+        } else {
+            startStream(for: s)
         }
     }
 
@@ -488,7 +504,7 @@ final class ReachServer: ObservableObject {
     /// Starts or stops the quiet-Mac tap to match the session; ScreenCaptureKit carries the sound otherwise.
     fileprivate func applySound(for s: Session) {
         guard #available(macOS 14.2, *), active === s else { return }
-        if useTap(for: s) {
+        if useTap(for: s) && !s.remote {
             guard !MacAudioTap.shared.running else { return }
             do {
                 try MacAudioTap.shared.start { [weak self] data in self?.sendAudio(data) }
@@ -622,6 +638,9 @@ final class Session: WebSocketDelegate {
     var quality: ScreenStreamer.Quality = .auto
     var jpeg = false
     var audio = false
+    /// Remote only: the phone works as a remote and the screen isn't captured. Protected video (the Apple TV app,
+    /// Netflix in Safari…) goes black on the Mac while anything captures the screen, so this lets it play.
+    var remote = false
     private var lastLocked: Bool?
 
     init(ws: WebSocket, server: ReachServer, ip: String) {
@@ -697,6 +716,7 @@ final class Session: WebSocketDelegate {
         if let q = obj["quality"] as? String, let qq = ScreenStreamer.Quality(rawValue: q) { quality = qq }
         jpeg = (obj["h264"] as? Bool) == false
         audio = (obj["audio"] as? Bool) ?? false
+        remote = (obj["remote"] as? Bool) ?? false
         if let d = obj["display"] as? Int, d > 0 { displayID = CGDirectDisplayID(d) }
         server?.sessionReady(self, takeover: (obj["takeover"] as? Bool) ?? false)
     }
@@ -747,6 +767,9 @@ final class Session: WebSocketDelegate {
         switch t {
         case "kf":
             server.streamer.requestKeyFrame()
+        case "remote":
+            remote = (o["on"] as? Bool) ?? false
+            server.applyRemote(for: self)
         case "quality":
             if let q = o["q"] as? String, let qq = ScreenStreamer.Quality(rawValue: q) { quality = qq }
             server.startStream(for: self)
