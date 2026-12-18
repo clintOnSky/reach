@@ -29,7 +29,7 @@ const hideOverlay = () => overlay.classList.add('hidden');
 // ---- Pairing ----
 
 async function pair(code) {
-  showOverlay({ title: 'Pairing…', spinner: true });
+  showOverlay({ title: 'Tap Allow on your Mac', text: 'Your Mac is asking whether this phone may control it.', spinner: true });
   try {
     const r = await fetch('/api/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, name: deviceName() }) });
     const j = await r.json().catch(() => ({}));

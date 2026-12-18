@@ -45,9 +45,11 @@ final class Pairing {
         return code
     }
 
-    enum PairResult { case ok(token: String), wrongCode, tooManyTries }
+    enum CodeResult { case ok, wrongCode, tooManyTries }
 
-    func pair(code attempt: String, name: String) -> PairResult {
+    /// Checks a pairing code. A right code is used up at once, so it can't be tried twice while the
+    /// Mac is still asking whether to allow the phone.
+    func checkCode(_ attempt: String) -> CodeResult {
         queue.sync {
             if Date() < lockedUntil { return .tooManyTries }
             guard attempt == currentCode() else {
@@ -55,13 +57,20 @@ final class Pairing {
                 if failures >= 5 { lockedUntil = Date().addingTimeInterval(30); newCode() }
                 return .wrongCode
             }
+            newCode()
+            return .ok
+        }
+    }
+
+    /// Adds a phone the Mac allowed and returns its token.
+    func addDevice(name: String) -> String {
+        queue.sync {
             let token = Self.randomToken()
             let device = Device(id: UUID().uuidString, name: String(name.prefix(60)), tokenHash: Self.hash(token),
                                 created: Date(), lastSeen: Date())
             devices.append(device)
             save()
-            newCode()
-            return .ok(token: token)
+            return token
         }
     }
 

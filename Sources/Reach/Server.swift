@@ -163,7 +163,8 @@ final class ReachServer: ObservableObject {
     /// The address phones use: the first LAN address, else Tailscale.
     var primaryIP: String? { addresses.first?.ip }
 
-    func setupURL(ip: String) -> String { "http://\(ip):\(Settings.shared.setupPort)/?c=\(Pairing.shared.currentCode())" }
+    /// The pairing code goes after #, which the phone keeps to itself: it never crosses the network in the clear.
+    func setupURL(ip: String) -> String { "http://\(ip):\(Settings.shared.setupPort)/#c=\(Pairing.shared.currentCode())" }
     func appURL(ip: String) -> String { "https://\(ip):\(Settings.shared.httpsPort)/" }
 
     private func tick() {
@@ -212,9 +213,19 @@ final class ReachServer: ObservableObject {
             conn.readWholeBody(req, max: 4096) { body in
                 guard let body, let obj = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
                       let code = obj["code"] as? String else { conn.respond(400, json: ["error": "bad request"]); return }
-                let name = (obj["name"] as? String) ?? "Phone"
-                switch Pairing.shared.pair(code: code.trimmingCharacters(in: .whitespaces), name: name) {
-                case .ok(let token): conn.respond(200, json: ["token": token, "mac": Self.macName])
+                let name = String(((obj["name"] as? String) ?? "Phone").prefix(60))
+                switch Pairing.shared.checkCode(code.trimmingCharacters(in: .whitespaces)) {
+                case .ok:
+                    // The right code alone isn't enough: someone at the Mac has to allow the phone.
+                    DispatchQueue.main.async {
+                        PairApproval.ask(name: name, ip: req.remoteIP) { allowed in
+                            if allowed {
+                                conn.respond(200, json: ["token": Pairing.shared.addDevice(name: name), "mac": Self.macName])
+                            } else {
+                                conn.respond(403, json: ["error": "The Mac didn't allow this phone. To try again, enter the new code from Reach's menu and choose Allow on the Mac."])
+                            }
+                        }
+                    }
                 case .wrongCode: conn.respond(401, json: ["error": "That code didn't match. Check the code in Reach's menu on the Mac."])
                 case .tooManyTries: conn.respond(429, json: ["error": "Too many tries. Wait 30 seconds and use the new code."])
                 }

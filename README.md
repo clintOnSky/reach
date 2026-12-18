@@ -29,6 +29,7 @@ The Mac advertises itself on the local network as `_reach._tcp`, and scrolling f
    The home-screen copy may ask for the 6-digit code once.
 
 The certificate only lets your phone trust this Mac's own server; Reach never connects to the internet.
+When a phone pairs, the Mac asks **Allow “phone” to control this Mac?**: the code alone isn't enough. The QR code and setup link carry the code after `#`, so it never crosses the network.
 The copy buttons next to the QR code put the setup link or the app link on the Mac's clipboard, so you can send it to the phone yourself.
 
 ## Using it

@@ -82,7 +82,9 @@
   document.getElementById(isIOS ? 'ios' : isAndroid ? 'android' : 'other').classList.remove('hidden');
   document.getElementById('homeIOS').style.display = isAndroid ? 'none' : '';
   document.getElementById('homeAndroid').style.display = isAndroid ? '' : 'none';
-  const code = new URLSearchParams(location.search).get('c') || '';
+  // The code comes after # in the link, so it never leaves the phone; take it out of the address bar too.
+  const code = (location.hash.match(/c=(\d{6})/) || [])[1] || '';
+  if (location.hash) history.replaceState(null, '', location.pathname);
   let httpsPort = 8781;
 
   async function info() {
