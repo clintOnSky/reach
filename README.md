@@ -33,6 +33,7 @@ The copy buttons next to the QR code put the setup link or the app link on the M
 
 ## Using it
 - **Landscape:** the Mac screen fills one side and the controls sit on the other. The ⇄ button in the top bar swaps sides; the choice is also in More › Settings › Landscape.
+- **Full screen (⛶):** hides Reach's controls and the browser's bars so only the Mac's screen shows; the screen stays awake. The buttons fade after 3 s and come back on any touch (touches still reach the Mac). In landscape, the fill button removes black bars by cropping the edges. Leave with the button or Android's back gesture. On iPhone, use the home-screen copy to hide Safari's bars.
 - **Key row:** swipe it sideways to scroll; a key only fires if your finger didn't move. Hold a key to keep it down or to repeat it.
 - **Your own shortcuts:** tap **+** at the end of the key row. Pick modifiers and a key, give it a name, try it on the Mac, then add it. Quick-add chips cover common ones (Find, New tab, Spotlight, Screenshot area…).
 - **Type:** the text stays in the box after you send it; × clears it. The 🎤 button keeps dictating until you tap it again, so it doesn't stop on pauses the way the phone keyboard's mic can. Android asks for microphone access the first time.
