@@ -218,14 +218,26 @@ function itemButton(id, item, cls) {
   return b;
 }
 
+/// Shortcuts for every app, plus the ones made for the app in front on the Mac.
+const shownShortcuts = () => prefs.shortcuts.filter((s) => !s.app || s.app === app.front.id);
+
+/// The Mac's front app changed: swap in its shortcuts, leaving the key row alone if nothing changes.
+export function setFront(id, name) {
+  const before = shownShortcuts().map((s) => s.combo + s.label).join('|');
+  app.front = { id: id || '', name: name || '' };
+  if (shownShortcuts().map((s) => s.combo + s.label).join('|') !== before) renderToolbar();
+}
+
 export function renderToolbar() {
   const bar = $('#toolbar');
   bar.replaceChildren();
   for (const id of prefs.toolbar) {
     if (ITEMS[id]) bar.append(itemButton(id, ITEMS[id], 'tb'));
   }
-  for (const s of prefs.shortcuts) {
-    bar.append(itemButton('custom', { label: s.label, combo: s.combo, title: s.combo }, 'tb'));
+  for (const s of shownShortcuts()) {
+    const b = itemButton('custom', { label: s.label, combo: s.combo, title: s.app ? `${s.combo} (${s.appName})` : s.combo }, 'tb');
+    if (s.app) b.classList.add('own');
+    bar.append(b);
   }
   // The last key opens the shortcut maker.
   const add = el('button', { class: 'tb add', title: 'Add a shortcut', 'aria-label': 'Add a shortcut' }, '+');

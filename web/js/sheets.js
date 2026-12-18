@@ -485,7 +485,7 @@ function showSettings() {
     el('button', { class: 'row', onclick: () => openSheet('toolbar') }, el('div', { class: 't' }, 'Choose toolbar keys', el('small', {}, prefs.toolbar.length + ' keys'))));
 
   body.append(el('button', { class: 'row', onclick: () => openSheet('shortcuts') },
-    el('div', { class: 't' }, 'Your shortcuts', el('small', {}, prefs.shortcuts.length ? prefs.shortcuts.map((x) => prettyCombo(x.combo)).join('  ') : 'Make your own key combinations for the toolbar'))));
+    el('div', { class: 't' }, 'Your shortcuts', el('small', {}, prefs.shortcuts.length ? prefs.shortcuts.map((x) => prettyCombo(x.combo)).join('  ') : 'Make your own key combinations, for every app or for one app'))));
 
   // Apple Shortcuts / automation
   const tok = token.get();
@@ -532,6 +532,13 @@ function showShortcuts() {
   const keyField = el('input', { class: 'field key-field', placeholder: 'Type a key', maxlength: '2', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false' });
   const special = el('select', { class: 'field key-select' }, el('option', { value: '' }, 'or a special key…'), ...SPECIAL_KEYS.map(([v, l]) => el('option', { value: v }, l)));
   const name = el('input', { class: 'field', placeholder: 'Name (optional), e.g. Find', style: { marginTop: '8px' } });
+  // Where it shows: in every app, or only while one app is in front on the Mac (⌘J in VS Code, say).
+  const front = app.front.id ? { ...app.front } : null;
+  let scope = front ? front.id : '';
+  const scopeNote = el('p', { class: 'note' });
+  const showScope = () => { scopeNote.textContent = scope ? `Shows in the key row only while ${front.name} is in front on the Mac.` : 'Shows in the key row whatever app is in front.'; };
+  const scopeSeg = front ? seg([['', 'Every app'], [front.id, 'Only ' + front.name]], scope, (v) => { scope = v; showScope(); renderSuggestions(); }) : null;
+  showScope();
   const addBtn = el('button', { class: 'pill primary grow' }, 'Add to toolbar');
   const tryBtn = el('button', { class: 'pill' }, 'Try on Mac');
 
@@ -556,9 +563,11 @@ function showShortcuts() {
   special.addEventListener('change', () => { key = special.value; keyField.value = ''; update(); });
   tryBtn.addEventListener('click', () => { haptic(); sendCombo(combo()); });
   const addShortcut = (label, c) => {
-    prefs.shortcuts.push({ label: label || prettyCombo(c), combo: c });
+    const s = { label: label || prettyCombo(c), combo: c };
+    if (scope) Object.assign(s, { app: front.id, appName: front.name });
+    prefs.shortcuts.push(s);
     savePrefs(); renderToolbar(); renderList(); renderSuggestions(); haptic();
-    toast(`Added ${prettyCombo(c)} to the toolbar`);
+    toast(scope ? `Added ${prettyCombo(c)} for ${front.name}` : `Added ${prettyCombo(c)} for every app`);
   };
   addBtn.addEventListener('click', () => {
     const c = combo(); if (!c) return;
@@ -569,20 +578,33 @@ function showShortcuts() {
   });
 
   const list = el('div', { class: 'list' });
+  const changed = () => { savePrefs(); renderToolbar(); renderList(); renderSuggestions(); };
   const renderList = () => {
     list.replaceChildren();
     if (!prefs.shortcuts.length) { list.append(el('p', { class: 'note' }, 'None yet. Shortcuts you add show up at the end of the key row.')); return; }
-    prefs.shortcuts.forEach((s, i) => list.append(el('div', { class: 'row' },
-      el('span', { class: 'tb', style: { minWidth: '52px' } }, prettyCombo(s.combo)),
-      el('div', { class: 't' }, s.label),
-      i > 0 ? el('button', { class: 'chip', 'aria-label': 'Move earlier', onclick: () => { const [x] = prefs.shortcuts.splice(i, 1); prefs.shortcuts.splice(i - 1, 0, x); savePrefs(); renderToolbar(); renderList(); } }, '↑') : '',
-      el('button', { class: 'chip', onclick: () => { prefs.shortcuts.splice(i, 1); savePrefs(); renderToolbar(); renderList(); renderSuggestions(); } }, 'Remove'))));
+    // Grouped: every app first, then each app, the one in front before the others.
+    const groups = new Map([['', 'Every app']]);
+    if (front && prefs.shortcuts.some((s) => s.app === front.id)) groups.set(front.id, front.name);
+    for (const s of prefs.shortcuts) if (s.app && !groups.has(s.app)) groups.set(s.app, s.appName || s.app);
+    for (const [id, label] of groups) {
+      const mine = prefs.shortcuts.filter((s) => (s.app || '') === id);
+      if (!mine.length) continue;
+      list.append(el('div', { class: 'section' }, id ? (id === front?.id ? label + ' · in front now' : label) : label));
+      mine.forEach((s, j) => list.append(el('div', { class: 'row' },
+        el('span', { class: 'tb', style: { minWidth: '52px' } }, prettyCombo(s.combo)),
+        el('div', { class: 't' }, s.label),
+        j > 0 ? el('button', { class: 'chip', 'aria-label': 'Move earlier', onclick: () => {
+          const a = prefs.shortcuts.indexOf(s), b = prefs.shortcuts.indexOf(mine[j - 1]);
+          [prefs.shortcuts[a], prefs.shortcuts[b]] = [prefs.shortcuts[b], prefs.shortcuts[a]]; changed();
+        } }, '↑') : '',
+        el('button', { class: 'chip', onclick: () => { prefs.shortcuts.splice(prefs.shortcuts.indexOf(s), 1); changed(); } }, 'Remove'))));
+    }
   };
 
   const sugg = el('div', { class: 'sugg' });
   const renderSuggestions = () => {
     sugg.replaceChildren();
-    const have = new Set(prefs.shortcuts.map((s) => s.combo));
+    const have = new Set(prefs.shortcuts.filter((s) => !s.app || s.app === scope).map((s) => s.combo));
     for (const [label, c] of SUGGESTED) {
       if (have.has(c)) continue;
       sugg.append(el('button', { class: 'chip', onclick: () => addShortcut(label, c) }, el('b', {}, prettyCombo(c)), ' ' + label));
@@ -594,6 +616,7 @@ function showShortcuts() {
     preview, modRow,
     el('div', { class: 'key-row' }, keyField, special),
     name,
+    scopeSeg ? el('div', { style: { marginTop: '10px' } }, scopeSeg) : null, scopeNote,
     el('div', { class: 'compose-row', style: { marginTop: '10px' } }, tryBtn, addBtn),
     el('div', { class: 'section' }, 'On your toolbar'), list,
     el('div', { class: 'section' }, 'Quick add'), sugg);

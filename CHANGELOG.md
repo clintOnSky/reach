@@ -4,6 +4,17 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.2.0 · 2026-12-18
+
+### New
+- **Shortcuts for one app.** When you make a shortcut, choose Every app or Only the app in front on the Mac (⌘J and
+  ⌘P for VS Code, say). The key row shows each app's own shortcuts only while that app is in front, marked with a
+  coloured underline, and the shortcut list groups them by app.
+
+### Changed
+- **Typing in landscape:** with the keyboard up, the top bar, key row and tabs fold away smoothly so the Type box gets
+  the room, and slide back when the keyboard closes. Send stays pinned on screen.
+
 ## 1.1.3 · 2026-12-18
 
 ### Fixed

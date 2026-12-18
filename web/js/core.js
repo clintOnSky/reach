@@ -11,6 +11,7 @@ export const app = {
   locked: false,
   passwordSaved: false,
   soundAllowed: true,
+  front: { id: '', name: '' }, // the app in front on the Mac
   rtt: 0,
 };
 
@@ -26,7 +27,7 @@ const DEFAULTS = {
   panel: 'trackpad',
   vdispScale: 1.5,
   toolbar: ['esc', 'tab', 'cmd', 'opt', 'ctrl', 'shift', 'left', 'up', 'down', 'right', 'copy', 'paste', 'undo', 'return'],
-  shortcuts: [],           // [{label, combo}]
+  shortcuts: [],           // [{label, combo, app?, appName?}]; with app, only while that app is in front
   history: [],
   pressReturn: false,
   paneH: 230,

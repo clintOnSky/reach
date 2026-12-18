@@ -66,6 +66,12 @@ final class ReachServer: ObservableObject {
         refreshPairing()
         wireStreamer()
         Clipboard.shared.onChange = { [weak self] item in self?.sendClipboard(item) }
+        // The phone shows the shortcuts made for whichever app is in front.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+            guard let a = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  let front = Session.frontInfo(a) else { return }
+            self?.active?.send(["t": "front"].merging(front) { $1 })
+        }
         DisplayDimmer.shared.restoreAfterCrash()
         DisplayDimmer.shared.onLocalUse = { [weak self] in
             self?.active?.toast("Someone is using the Mac, so its screens lit up again")
@@ -671,6 +677,12 @@ final class Session: WebSocketDelegate {
         }
     }
 
+    /// The app in front, for the phone's per-app shortcuts. Reach itself (its menu, a pairing prompt) doesn't count.
+    static func frontInfo(_ a: NSRunningApplication?) -> [String: Any]? {
+        guard let a, let id = a.bundleIdentifier, id != Bundle.main.bundleIdentifier else { return nil }
+        return ["app": id, "appName": a.localizedName ?? id]
+    }
+
     func sendWelcome() {
         isActive.value = true
         let displays = MacActions.displays()
@@ -682,7 +694,7 @@ final class Session: WebSocketDelegate {
             "clipboard": s.shareClipboard, "sound": s.allowSound, "password": MacPassword.isSaved,
             "natural": UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") as? Bool ?? true,
             "layout": KeyLayout.shared.layoutName, "locked": MacActions.isLocked,
-        ])
+        ].merging(Self.frontInfo(MacActions.frontApp) ?? [:]) { $1 })
         lastLocked = MacActions.isLocked
     }
 

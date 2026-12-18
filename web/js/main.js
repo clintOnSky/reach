@@ -1,7 +1,7 @@
 // Starts the app: pairs if needed, keeps the connection to the Mac alive, and routes what the Mac sends.
 import { app, prefs, savePrefs, send, haptic, toast, $, el, icon, token, deviceName, on } from './core.js';
 import * as view from './view.js';
-import { initControls, setPanel } from './controls.js';
+import { initControls, setPanel, setFront } from './controls.js';
 import { initSheets, initFiles, onApps, onIcons, onMenus, onClip, onShot, toggleSound, closeSheet } from './sheets.js';
 import { pushAudio, startAudio, audioRunning } from './audio.js';
 
@@ -115,6 +115,7 @@ function onText(text) {
     case 'pong': app.rtt = performance.now() - m.ts; lastPong = performance.now(); setDot(app.rtt > 150 ? 'slow' : 'ok'); break;
     case 'state': setLocked(m.locked); break;
     case 'clip': onClip(m); break;
+    case 'front': setFront(m.app, m.appName); break;
     case 'shot': onShot(m); break;
     case 'apps': onApps(m); break;
     case 'icons': onIcons(m); break;
@@ -145,6 +146,7 @@ function welcome(m) {
     accessibility: m.accessibility, passwordSaved: m.password, soundAllowed: m.sound, layout: m.layout });
   // Scroll the way the Mac's own trackpad does, until the user picks otherwise here.
   if (typeof m.natural === 'boolean' && !prefs.naturalChosen && prefs.natural !== m.natural) { prefs.natural = m.natural; savePrefs(); }
+  if (m.app) setFront(m.app, m.appName);
   $('#macLabel').textContent = m.mac;
   document.title = m.mac + ' · Reach';
   hideOverlay();
