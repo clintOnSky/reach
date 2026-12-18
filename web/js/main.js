@@ -4,6 +4,7 @@ import * as view from './view.js';
 import { initControls, setPanel, setFront } from './controls.js';
 import { initSheets, initFiles, onApps, onIcons, onMenus, onClip, onShot, toggleSound, closeSheet } from './sheets.js';
 import { pushAudio, startAudio, audioRunning } from './audio.js';
+import { initMic, onMic, micWelcome, micDisconnected } from './mic.js';
 
 const overlay = $('#overlay');
 let retry = 0;
@@ -84,6 +85,7 @@ function connect() {
     if (app.ws !== ws) return;
     app.ws = null;
     app.live = false;
+    micDisconnected();
     setDot('off');
     view.resetVideo();
     if (stopped) return;
@@ -117,6 +119,7 @@ function onText(text) {
     case 'clip': onClip(m); break;
     case 'front': setFront(m.app, m.appName); break;
     case 'shot': onShot(m); break;
+    case 'mic': onMic(m); break;
     case 'apps': onApps(m); break;
     case 'icons': onIcons(m); break;
     case 'menus': onMenus(m); break;
@@ -147,6 +150,7 @@ function welcome(m) {
   // Scroll the way the Mac's own trackpad does, until the user picks otherwise here.
   if (typeof m.natural === 'boolean' && !prefs.naturalChosen && prefs.natural !== m.natural) { prefs.natural = m.natural; savePrefs(); }
   if (m.app) setFront(m.app, m.appName);
+  micWelcome(m);
   $('#macLabel').textContent = m.mac;
   document.title = m.mac + ' · Reach';
   hideOverlay();
@@ -252,9 +256,10 @@ function initRemote() {
 }
 
 // ---- Full screen ----
-// Hides Reach's controls and, where the browser allows it, the browser's own bars and the phone's
-// status bar too. The buttons fade after a few seconds and come back on any touch; touches still
-// reach the Mac. Android's back gesture also leaves.
+// Two kinds. "Hide controls" hides Reach's controls and, where the browser allows it, the browser's
+// own bars and the phone's status bar too. The buttons fade after a few seconds and come back on any
+// touch; touches still reach the Mac. "Hide the browser's bars" only takes the browser's bars away and
+// keeps every Reach control. Android's back gesture leaves either.
 function initFull() {
   const appEl = $('#app'), ctl = $('#fullCtl'), fillBtn = $('#btnFill');
   let idleTimer = 0;
@@ -274,13 +279,52 @@ function initFull() {
     if (!isFull()) return;
     appEl.classList.remove('full'); ctl.classList.add('hidden'); clearTimeout(idleTimer);
     if (view.filling()) view.setFill(false);
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    // Coming back from "Hide controls" keeps the browser's bars away if they were hidden before it.
+    if (!barsAway && browserFull()) exitBrowserFull();
   }
   $('#btnFull').addEventListener('click', () => { haptic(); enter(); });
   $('#btnShowDeck').addEventListener('click', () => { haptic(); leave(); });
   fillBtn.addEventListener('click', () => { haptic(); view.setFill(!view.filling()); renderFill(); poke(); });
+
+  // Browser's bars only.
+  const chromeBtn = $('#btnChrome');
+  const root = document.documentElement;
+  const browserFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const exitBrowserFull = () => { try { (document.exitFullscreen?.() ?? document.webkitExitFullscreen?.())?.catch?.(() => {}); } catch {} };
+  const canHideBars = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !!(root.requestFullscreen || root.webkitRequestFullscreen);
+  // Opened from the Home Screen there are no browser bars to hide.
+  const installed = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+  let barsAway = false;
+  const renderChrome = () => {
+    const on = browserFull();
+    chromeBtn.innerHTML = icon(on ? 'unwide' : 'wide');
+    chromeBtn.classList.toggle('on', on);
+    const label = on ? "Show the browser's bars" : "Hide the browser's bars";
+    chromeBtn.setAttribute('aria-label', label);
+    chromeBtn.title = on ? label : label + " (keeps Reach's controls)";
+  };
+  chromeBtn.classList.toggle('hidden', installed);
+  renderChrome();
+  const iphoneHelp = () => toast(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent))
+    ? "iPhone browsers can't hide their bars for a page. Add Reach to your Home Screen (Share, then Add to Home Screen) and open it from there: it has no browser bars at all."
+    : "This browser won't hide its bars. Add Reach to your Home Screen and open it from there instead.", { ms: 7000 });
+  chromeBtn.addEventListener('click', async () => {
+    haptic();
+    if (browserFull()) { barsAway = false; exitBrowserFull(); return; }
+    if (!canHideBars) { iphoneHelp(); return; }
+    barsAway = true;
+    try { await (root.requestFullscreen?.({ navigationUI: 'hide' }) ?? root.webkitRequestFullscreen?.()); }
+    catch { barsAway = false; iphoneHelp(); }
+    keepAwake(); renderChrome();
+  });
+
   // Leaving the browser's full screen (back gesture, Esc) leaves Reach's too.
-  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) leave(); });
+  const fsChange = () => {
+    if (!browserFull()) { barsAway = false; leave(); }
+    renderChrome();
+  };
+  document.addEventListener('fullscreenchange', fsChange);
+  document.addEventListener('webkitfullscreenchange', fsChange);
   $('#stage').addEventListener('pointerdown', () => { if (isFull()) poke(); }, true);
 }
 
@@ -307,6 +351,7 @@ function initBar() {
   $('#btnZoomReset').innerHTML = icon('fit');
   $('#btnZoomReset').addEventListener('click', () => { haptic(); view.resetZoom(); });
   initFull();
+  initMic();
   initRemote();
   $('#btnUnlock').addEventListener('click', () => { haptic(); send({ t: 'sys', a: 'unlock' }); });
   $('#macName').addEventListener('click', () => {

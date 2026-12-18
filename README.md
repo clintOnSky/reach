@@ -54,7 +54,16 @@ If the network changes (Tailscale connects, Wi‑Fi switches), Reach restarts it
 
 ## Using it
 - **Landscape:** the Mac screen fills one side and the controls sit on the other. The ⇄ button in the top bar swaps sides; the choice is also in More › Settings › Landscape.
+- **Hide the browser's bars (the window-with-arrow button):** takes away the browser's address bar and the phone's status bar but keeps every Reach control, for more room. Tap it again, or use Android's back gesture, to bring them back. iPhone browsers can't do this for a page: add Reach to the Home Screen and open it from there, where it has no browser bars at all (the button hides itself there).
 - **Full screen (⛶):** hides Reach's controls and the browser's bars so only the Mac's screen shows; the screen stays awake. The buttons fade after 3 s and come back on any touch (touches still reach the Mac). In landscape, the fill button removes black bars by cropping the edges. Leave with the button or Android's back gesture. On iPhone, use the home-screen copy to hide Safari's bars.
+- **Phone as the Mac's microphone (🎤 in the top bar):** for calls on the Mac while you're away from it. Your voice
+  goes from the phone to **Reach Microphone**, a microphone Reach adds to the Mac. Set it up once: in Reach's menu,
+  next to *Use the phone as this Mac's microphone*, click **Install…**. macOS asks for your password and the Mac's
+  sound stops for a second while it adds the microphone. Then tap 🎤 on the phone (it turns red while on). With
+  *Use the phone's microphone as this Mac's* ticked (the default), the Mac switches to it while it's on and back to
+  your usual microphone after, so calls pick it up on their own; untick it to choose **Reach Microphone** in each call
+  app instead. Use headphones if the phone also plays the Mac's sound, so the other person doesn't hear themselves.
+  The delay is about a tenth of a second. Remove it any time from the same place in the menu.
 - **Remote (the remote button in the top bar):** for watching on the Mac itself. Reach stops sending the Mac's screen and
   sound, and the screen area becomes a remote: play/pause, back/forward (← →), previous/next, volume, mute, Esc,
   full screen (⌃⌘F) and Space. The trackpad and keys still work. Use it for the Apple TV app, Netflix/Disney+ in

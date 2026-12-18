@@ -27,7 +27,7 @@ final class Settings {
         d.register(defaults: [
             "sharing": true, "allowControl": true, "shareClipboard": true, "allowSound": true,
             "keepAwake": true, "disconnectAction": DisconnectAction.nothing.rawValue,
-            "httpsPort": 8781, "setupPort": 8780, "pasteSentFiles": true, "keepMacQuiet": false, "darkenOthers": true,
+            "httpsPort": 8781, "setupPort": 8780, "pasteSentFiles": true, "keepMacQuiet": false, "darkenOthers": true, "phoneMicAsDefault": true,
         ])
     }
 
@@ -40,6 +40,8 @@ final class Settings {
     var keepMacQuiet: Bool { get { d.bool(forKey: "keepMacQuiet") } set { d.set(newValue, forKey: "keepMacQuiet") } }
     /// Dim the Mac's other screens while the phone uses only the phone-shaped display.
     var darkenOthers: Bool { get { d.bool(forKey: "darkenOthers") } set { d.set(newValue, forKey: "darkenOthers") } }
+    /// While the phone's microphone is on, make it the Mac's microphone too, and put the old one back after.
+    var phoneMicAsDefault: Bool { get { d.bool(forKey: "phoneMicAsDefault") } set { d.set(newValue, forKey: "phoneMicAsDefault") } }
     var pasteSentFiles: Bool { get { d.bool(forKey: "pasteSentFiles") } set { d.set(newValue, forKey: "pasteSentFiles") } }
     var disconnectAction: DisconnectAction {
         get { DisconnectAction(rawValue: d.string(forKey: "disconnectAction") ?? "") ?? .nothing }

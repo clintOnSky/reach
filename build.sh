@@ -31,6 +31,15 @@ iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/Reach.icns"
 # The phone web app, served by Reach.
 cp -R web "$APP/Contents/Resources/web"
 
+# The Reach Microphone driver (the phone as the Mac's microphone), with its own version in Driver/VERSION:
+# bump that when the driver changes, so Reach offers to update the installed copy. Reach copies it into
+# /Library/Audio/Plug-Ins/HAL when the user clicks Install in its menu.
+DRIVER="$APP/Contents/Library/Audio/ReachMicrophone.driver"
+mkdir -p "$DRIVER/Contents/MacOS"
+clang -bundle -arch arm64 -arch x86_64 -O2 -mmacosx-version-min=14.0 -framework CoreAudio -framework CoreFoundation \
+  Driver/ReachMicrophone.c -o "$DRIVER/Contents/MacOS/ReachMicrophone"
+sed "s/__VERSION__/$(<Driver/VERSION)/" Driver/Info.plist > "$DRIVER/Contents/Info.plist"
+
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -111,6 +120,7 @@ CNF
   fi
   SIGN_ARGS=(--sign "$IDENTITY")
 fi
+codesign --force "${SIGN_ARGS[@]}" --identifier local.reach.microphone "$DRIVER"
 codesign --force "${SIGN_ARGS[@]}" --identifier "$APP_ID" "$APP"
 codesign --verify --strict "$APP"
 

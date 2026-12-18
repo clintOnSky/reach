@@ -4,6 +4,17 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.3.0 · 2026-12-18
+
+### New
+- **The phone as the Mac's microphone.** Tap the new microphone button in the top bar and the Mac hears your voice
+  through the phone, for calls on the Mac while you're away from it. It comes in as **Reach Microphone**, a microphone
+  Reach adds to the Mac: set it up once from Reach's menu (*Install…*, which asks for your password). While it's on,
+  the Mac uses it as its microphone and switches back afterwards; you can turn that off and pick it in each call app.
+- **Hide only the browser's bars.** A new top-bar button takes away the browser's address bar and the status bar
+  but keeps all of Reach's controls, for more room. The existing full screen still hides everything. On iPhone,
+  where browsers can't do this, it explains how to open Reach from the Home Screen instead, which has no bars.
+
 ## 1.2.1 · 2026-12-18
 
 ### Fixed

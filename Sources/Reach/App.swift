@@ -21,12 +21,14 @@ struct ReachApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         _ = KeyLayout.shared
+        PhoneMic.shared.restoreAfterCrash()
         ReachServer.shared.start()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         Input.shared.queue.sync { Input.shared.releaseAllKeys() }
         DisplayDimmer.shared.restore()
+        PhoneMic.shared.stop()
         VirtualDisplay.shared.destroy()
     }
 }
@@ -64,6 +66,11 @@ final class Prefs: ObservableObject {
             catch { log("login item:", error.localizedDescription) }
         }
     }
+    @Published var phoneMicAsDefault: Bool { didSet { s.phoneMicAsDefault = phoneMicAsDefault } }
+    @Published var micInstalled = PhoneMic.shared.installed
+    @Published var micNeedsUpdate = PhoneMic.shared.needsUpdate
+    @Published var micBusy = false
+    @Published var micMessage = ""
     @Published var passwordSaved = MacPassword.isSaved
     @Published var screenOK = CGPreflightScreenCaptureAccess()
     @Published var accessOK = AXIsProcessTrusted()
@@ -76,6 +83,7 @@ final class Prefs: ObservableObject {
         pasteSentFiles = s.pasteSentFiles
         keepMacQuiet = s.keepMacQuiet
         darkenOthers = s.darkenOthers
+        phoneMicAsDefault = s.phoneMicAsDefault
         disconnectAction = s.disconnectAction
         sharing = s.sharing
         startAtLogin = SMAppService.mainApp.status == .enabled
@@ -86,6 +94,28 @@ final class Prefs: ObservableObject {
         accessOK = AXIsProcessTrusted()
         passwordSaved = MacPassword.isSaved
         clipOK = Clipboard.canRead
+        micInstalled = PhoneMic.shared.installed
+        micNeedsUpdate = PhoneMic.shared.needsUpdate
+    }
+
+    func installMic(remove: Bool = false) {
+        micBusy = true; micMessage = ""
+        let done: (String?) -> Void = { [weak self] err in
+            guard let self else { return }
+            self.micBusy = false
+            self.refreshPermissions()
+            if let err { self.micMessage = err; return }
+            if remove { self.micMessage = "Removed."; return }
+            // Core Audio takes a moment to come back and list the new device.
+            self.micMessage = "Installing…"
+            func check(_ tries: Int) {
+                if PhoneMic.shared.deviceVisible { self.micMessage = "Ready. Turn on the microphone button on the phone."; return }
+                if tries == 0 { self.micMessage = "Installed, but macOS hasn't listed it yet. Restart the Mac if it doesn't show up."; return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { check(tries - 1) }
+            }
+            check(10)
+        }
+        if remove { PhoneMic.shared.uninstall(completion: done) } else { PhoneMic.shared.install(completion: done) }
     }
 }
 
@@ -248,6 +278,7 @@ struct MenuView: View {
             if #available(macOS 14.2, *), prefs.allowSound {
                 Toggle("Keep the Mac quiet while the phone plays it", isOn: $prefs.keepMacQuiet).padding(.leading, 18)
             }
+            micOptions
             Toggle("Darken other screens with the phone display", isOn: $prefs.darkenOthers)
             Toggle("Paste files sent from the phone", isOn: $prefs.pasteSentFiles)
             Toggle("Keep the Mac awake while sharing", isOn: $prefs.keepAwake)
@@ -267,6 +298,31 @@ struct MenuView: View {
         }
         .toggleStyle(.checkbox)
         .font(.callout)
+    }
+
+    /// The phone as this Mac's microphone, for calls. Needs the Reach Microphone driver, installed once.
+    @ViewBuilder private var micOptions: some View {
+        if prefs.micInstalled {
+            Toggle("Use the phone's microphone as this Mac's", isOn: $prefs.phoneMicAsDefault)
+            HStack(spacing: 6) {
+                Text(prefs.phoneMicAsDefault ? "While it's on, calls pick it up on their own." : "Pick “Reach Microphone” in the call app.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                if prefs.micNeedsUpdate { Button("Update…") { prefs.installMic() }.controlSize(.small).disabled(prefs.micBusy) }
+                Button("Remove…") { prefs.installMic(remove: true) }.controlSize(.small).disabled(prefs.micBusy)
+            }.padding(.leading, 18)
+        } else if PhoneMic.bundledURL != nil {
+            HStack {
+                Text("Use the phone as this Mac's microphone").foregroundStyle(.secondary)
+                Spacer()
+                Button("Install…") { prefs.installMic() }.controlSize(.small).disabled(prefs.micBusy)
+            }
+            Text("Adds “Reach Microphone” for calls. macOS asks for your password, and the Mac's sound stops for a second.")
+                .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        if !prefs.micMessage.isEmpty {
+            Text(prefs.micMessage).font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.leading, 18)
+        }
     }
 
     private var passwordSection: some View {

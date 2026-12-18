@@ -121,6 +121,9 @@ const P = {
   soundOff: '<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/>',
   full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   unfull: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
+  // A browser window: its bar pushed up and away / brought back.
+  wide: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 4h8M12 16v-5m-2.5 2.5L12 11l2.5 2.5"/>',
+  unwide: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 11h18M12 13.5v4m-2-2l2 2 2-2"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
   swap: '<path d="M7 7h12m-3-3l3 3-3 3M17 17H5m3-3l-3 3 3 3"/>',

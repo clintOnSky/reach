@@ -386,8 +386,22 @@ final class ReachServer: ObservableObject {
         log("\(s.name) connected from \(s.ip)")
     }
 
+    /// The session whose phone is the Mac's microphone right now.
+    fileprivate weak var micSession: Session?
+
+    fileprivate func setMic(_ on: Bool, for s: Session) -> PhoneMic.StartResult {
+        if !on {
+            if micSession === s { PhoneMic.shared.stop(); micSession = nil }
+            return .on
+        }
+        let r = PhoneMic.shared.start()
+        if r == .on { micSession = s }
+        return r
+    }
+
     fileprivate func sessionClosed(_ s: Session) {
         pending.removeValue(forKey: ObjectIdentifier(s))
+        if micSession === s { PhoneMic.shared.stop(); micSession = nil }
         guard active === s else { return }
         active = nil
         connectedName = nil
@@ -694,13 +708,19 @@ final class Session: WebSocketDelegate {
             "clipboard": s.shareClipboard, "sound": s.allowSound, "password": MacPassword.isSaved,
             "natural": UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") as? Bool ?? true,
             "layout": KeyLayout.shared.layoutName, "locked": MacActions.isLocked,
+            "micInstalled": PhoneMic.shared.deviceVisible,
         ].merging(Self.frontInfo(MacActions.frontApp) ?? [:]) { $1 })
         lastLocked = MacActions.isLocked
     }
 
     // MARK: WebSocketDelegate (network queue)
 
-    func webSocket(_ ws: WebSocket, binary: Data) {}
+    /// Binary from the phone: its microphone. Byte 0 is the type (5), then 16-bit 24 kHz mono samples.
+    private let micOn = Locked(false)
+    func webSocket(_ ws: WebSocket, binary: Data) {
+        guard isActive.value, micOn.value, binary.count > 1, binary.first == 5 else { return }
+        PhoneMic.shared.push(binary.dropFirst())
+    }
 
     func webSocketClosed(_ ws: WebSocket) {
         isActive.value = false
@@ -843,6 +863,13 @@ final class Session: WebSocketDelegate {
             default:
                 if control { MacActions.system(a) }
             }
+        case "mic":
+            let want = o["on"] as? Bool ?? false
+            let r = server.setMic(want, for: self)
+            micOn.value = want && r == .on
+            var reply: [String: Any] = ["t": "mic", "on": micOn.value, "state": want ? r.rawValue : "off"]
+            if want && r == .on { reply["asDefault"] = Settings.shared.phoneMicAsDefault }
+            send(reply)
         case "shot":
             guard !shooting else { break }
             shooting = true
