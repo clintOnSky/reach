@@ -122,6 +122,7 @@ const P = {
   full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   unfull: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
   // A browser window: its bar pushed up and away / brought back.
+  install: '<path d="M12 3v11m-4-4l4 4 4-4"/><path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/>',
   wide: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 4h8M12 16v-5m-2.5 2.5L12 11l2.5 2.5"/>',
   unwide: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 11h18M12 13.5v4m-2-2l2 2 2-2"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',

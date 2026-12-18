@@ -35,7 +35,10 @@ The Mac advertises itself on the local network as `_reach._tcp`, and scrolling f
    **Android:** tap *Download certificate* → Settings › Security › Encryption & credentials › Install a
    certificate › CA certificate → pick `reach-ca.crt`.
 3. Back on the setup page, tap **Open Reach**. It pairs with the code automatically.
-4. Add it to the home screen (Safari: Share › Add to Home Screen; Chrome: ⋮ › Add to Home screen).
+4. Add it to the home screen, so it opens straight from its icon without the browser: More › **Install app** shows
+   the steps (or the install prompt, on Android). Safari: Share › Add to Home Screen; Chrome/Brave: ⋮ › Install app.
+   If no icon appears on Android, allow the browser to add home-screen shortcuts (Xiaomi and others block it by
+   default: Settings › Apps › Brave › Other permissions › Home screen shortcuts). On iPhone, check the App Library.
    The home-screen copy may ask for the 6-digit code once.
 
 The certificate only lets your phone trust this Mac's own server; Reach never connects to the internet.

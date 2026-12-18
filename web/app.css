@@ -389,3 +389,6 @@ svg { display: block; }
 }
 @keyframes sheetInR { from { transform: translateX(40px); opacity: 0; } }
 @keyframes sheetInL { from { transform: translateX(-40px); opacity: 0; } }
+
+/* Install steps */
+.steps { margin: 4px 0 12px; padding-left: 22px; display: grid; gap: 8px; font-size: 14px; line-height: 1.4; }

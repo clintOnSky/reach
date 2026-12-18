@@ -14,7 +14,7 @@ export function openSheet(name) {
   sheet.classList.remove('hidden');
   scrim.classList.remove('hidden');
   ({ apps: showApps, commands: showCommands, more: showMore, history: showHistory, toolbar: showToolbarEditor,
-    settings: showSettings, clipboard: showClipboard, shortcuts: showShortcuts, shot: showShot })[name]?.();
+    settings: showSettings, clipboard: showClipboard, shortcuts: showShortcuts, shot: showShot, install: showInstall })[name]?.();
 }
 
 let closing = 0;
@@ -263,7 +263,68 @@ function showMore() {
       tile('clip', 'Clipboard', () => openSheet('clipboard')),
       tile('file', 'Send files', () => $('#filePick').click()),
       tile('gear', 'Settings', () => openSheet('settings')),
+      installed() ? '' : tile('install', 'Install app', () => installApp()),
     ));
+}
+
+// ---- Install as an app ----
+// Opened from its home-screen icon, Reach runs on its own, without the browser's bars.
+// Android browsers offer an install prompt Reach can show; iPhone has no prompt, so the sheet shows the steps.
+
+let installPrompt = null;
+addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  // Offer it once, a little after connecting, rather than every visit.
+  if (!prefs.installOffered) setTimeout(() => {
+    if (!installPrompt || installed() || prefs.installOffered) return;
+    prefs.installOffered = true; savePrefs();
+    toast('Open Reach straight from your home screen, without the browser.', { action: 'Install', onAction: installApp, ms: 9000 });
+  }, 8000);
+});
+addEventListener('appinstalled', () => { installPrompt = null; toast('Reach is on your home screen. Open it from there next time.', { ms: 5000 }); });
+
+export const installed = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+
+export async function installApp() {
+  if (installPrompt) {
+    const p = installPrompt;
+    installPrompt = null;
+    try { await p.prompt(); } catch { openSheet('install'); }
+    return;
+  }
+  openSheet('install');
+}
+
+function showInstall() {
+  title('Install Reach');
+  const ua = navigator.userAgent;
+  const iphone = /iPhone|iPad|iPod/.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));
+  const steps = iphone
+    ? ['Open this page in Safari (Brave and Chrome work too on iOS 16.4 and later).',
+       'Tap the Share button (the square with an arrow).',
+       'Tap Add to Home Screen, then Add.',
+       'Open Reach from its new icon. If it asks for a pairing code, it\'s in Reach\'s menu on the Mac. It only asks once.']
+    : ['Tap the browser\'s ⋮ menu.',
+       'Tap Install app (some browsers call it Add to Home screen), then Install.',
+       'Open Reach from its new icon.'];
+  body.append(el('p', { class: 'note' }, 'Reach opens straight from its icon, full screen, with no address bar. Everything else works the same.'),
+    el('ol', { class: 'steps' }, ...steps.map((t) => el('li', {}, t))));
+  body.append(el('div', { class: 'section' }, 'Nothing showed up?'),
+    el('ul', { class: 'steps' }, ...(iphone
+      ? ['Swipe left past your last Home Screen page to the App Library: new icons land there when the Home Screen is full.',
+         'Add to Home Screen is in the Share sheet. Scroll down past the apps row if you don\'t see it.']
+      : ['Xiaomi, Redmi, POCO, Oppo, Vivo and some others block browsers from adding icons until you allow it: Settings › Apps › Brave (or Chrome) › Other permissions › Home screen shortcuts › Allow. Then install again.',
+         'Look in the app drawer (swipe up on the home screen) as well as on the home screen.',
+         'If the browser asks Install or Create shortcut, pick Install.',
+         'Still nothing? Chrome does it most reliably on Android: open this same address in Chrome and install from there.']
+    ).map((t) => el('li', {}, t))));
+  // The icon keeps this address. A home Wi-Fi address can change and doesn't work away from home; Tailscale's does both.
+  const h = location.hostname;
+  const tailscale = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h) || h.endsWith('.ts.net');
+  body.append(el('p', { class: 'note' }, tailscale
+    ? `The icon opens Reach at ${h}, your Tailscale address, so it works at home and away.`
+    : `The icon opens Reach at ${h}. If you use Tailscale, add it from the Tailscale address instead, so it works away from home too and keeps working if your Wi-Fi gives the Mac a new address.`));
 }
 
 // These leave the sheet open, so several can be used in a row.

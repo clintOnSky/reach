@@ -4,6 +4,14 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.4.0 · 2026-12-18
+
+### New
+- **Install app (More › Share).** Puts Reach on the phone's home screen so it opens straight from its icon, full
+  screen, without going through the browser. On Android it brings up the browser's own install prompt (and offers it
+  once on its own); on iPhone it shows the steps. It also covers what to do when no icon appears: phones like
+  Xiaomi block browsers from adding icons until you allow it, and iPhone may put the icon in the App Library.
+
 ## 1.3.1 · 2026-12-18
 
 ### Fixed
