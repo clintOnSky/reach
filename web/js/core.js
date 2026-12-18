@@ -33,6 +33,7 @@ const DEFAULTS = {
   paneH: 230,
   controlsSide: 'right',   // landscape: which side the controls column sits on
   remote: false,           // remote only: no screen or sound from the Mac, so protected video keeps playing there
+  tv: null,                // TV mode: only the Mac's screen, worked with a TV remote. null until first decided (TVs turn it on)
 };
 
 export const prefs = (() => {

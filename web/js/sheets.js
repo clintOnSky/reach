@@ -2,6 +2,7 @@
 import { app, prefs, savePrefs, send, haptic, toast, $, el, icon, token, emit, on } from './core.js';
 import { ITEMS, renderToolbar, resendHistory, sendCombo, prettyCombo } from './controls.js';
 import { startAudio } from './audio.js';
+import { setTV } from './tv.js';
 
 const sheet = $('#sheet'), scrim = $('#sheetScrim'), body = $('#sheetBody');
 let current = '';
@@ -572,6 +573,10 @@ function showSettings() {
   body.append(el('div', { class: 'section' }, 'Landscape'),
     el('div', { class: 'setting' }, el('div', { class: 't' }, 'Controls side', el('small', {}, 'The Mac\'s screen takes the other side')),
       seg([['left', 'Left'], ['right', 'Right']], prefs.controlsSide, (v) => { prefs.controlsSide = v; savePrefs(); emit('side'); })));
+
+  body.append(el('div', { class: 'section' }, 'TV'),
+    toggle('TV mode', 'tv', 'Only the Mac\'s screen, for a TV or spare tablet used as a monitor. Press OK on the TV remote for play, pause, volume and displays.',
+      (v) => { closeSheet(); setTV(v); }));
 
   body.append(el('div', { class: 'section' }, 'Toolbar'),
     el('button', { class: 'row', onclick: () => openSheet('toolbar') }, el('div', { class: 't' }, 'Choose toolbar keys', el('small', {}, prefs.toolbar.length + ' keys'))));

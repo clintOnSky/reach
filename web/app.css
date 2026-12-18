@@ -392,3 +392,43 @@ svg { display: block; }
 
 /* Install steps */
 .steps { margin: 4px 0 12px; padding-left: 22px; display: grid; gap: 8px; font-size: 14px; line-height: 1.4; }
+
+/* TV mode: only the Mac's screen. OK on the remote opens .tv-panel. */
+#app.tv { display: block !important; }
+#app.tv #bar, #app.tv #deck, #app.tv #fullCtl, #app.tv #remotePad, #app.tv .land-only { display: none !important; }
+#app.tv #stage { position: fixed; inset: 0; margin: 0 !important; }
+.tv-hint {
+  position: fixed; left: 50%; bottom: 6vh; transform: translateX(-50%); z-index: 40;
+  padding: 12px 22px; border-radius: 999px; background: rgba(18, 21, 28, 0.88); font-size: 20px;
+  transition: opacity 0.6s ease; pointer-events: none;
+}
+.tv-hint.gone { opacity: 0; }
+.tv-panel {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 50;
+  width: min(92vw, 1000px); max-height: 92vh; overflow: auto;
+  padding: 26px 30px; border-radius: 22px; background: rgba(18, 21, 28, 0.96); border: 1px solid var(--line);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+.tv-panel h2 { margin: 0 0 16px; font-size: 22px; font-weight: 600; color: var(--dim); }
+.tv-section { margin: 18px 0 8px; font-size: 15px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; }
+.tv-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+.tv-btn {
+  display: flex; align-items: center; gap: 10px; min-width: 140px; min-height: 64px; padding: 0 20px;
+  border-radius: 14px; background: var(--key); font-size: 19px; outline: none;
+  transition: transform 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+}
+.tv-btn svg { width: 28px; height: 28px; flex: none; }
+.tv-btn.wide { flex: 1; justify-content: center; min-width: 240px; }
+.tv-btn.on { color: var(--accent); }
+/* The focused button has to be obvious from across the room. */
+.tv-btn:focus, .tv-btn:focus-visible { background: var(--text); color: var(--bg); transform: scale(1.06); box-shadow: 0 0 0 4px var(--accent); }
+/* 720p-sized TV browsers (about 960 × 540): everything on one screen. */
+@media (max-height: 620px) {
+  .tv-panel { padding: 16px 22px; }
+  .tv-panel h2 { margin-bottom: 10px; font-size: 18px; }
+  .tv-section { margin: 10px 0 6px; font-size: 13px; }
+  .tv-row { gap: 10px; margin-bottom: 10px; }
+  .tv-btn { min-height: 50px; min-width: 120px; font-size: 17px; padding: 0 16px; }
+  .tv-btn svg { width: 24px; height: 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .tv-btn, .tv-hint { transition: none; } .tv-btn:focus { transform: none; } }

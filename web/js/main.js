@@ -5,6 +5,7 @@ import { initControls, setPanel, setFront } from './controls.js';
 import { initSheets, initFiles, onApps, onIcons, onMenus, onClip, onShot, toggleSound, closeSheet } from './sheets.js';
 import { pushAudio, startAudio, audioRunning } from './audio.js';
 import { initMic, onMic, micWelcome, micDisconnected } from './mic.js';
+import { initTV, tvOn, tvWelcome } from './tv.js';
 
 const overlay = $('#overlay');
 let retry = 0;
@@ -78,7 +79,7 @@ function connect() {
     retry = 0;
     lastPong = performance.now();
     send({ t: 'hello', token: token.get(), name: deviceName(), h264: view.canDecodeH264(), quality: prefs.quality,
-      audio: prefs.sound && audioRunning(), display: prefs.display || 0, remote: !!prefs.remote, takeover: false });
+      audio: prefs.sound && audioRunning(), display: prefs.display || 0, remote: !!prefs.remote && !tvOn(), takeover: false });
   };
   ws.onmessage = (e) => (typeof e.data === 'string' ? onText(e.data) : onBinary(e.data));
   ws.onclose = () => {
@@ -159,6 +160,7 @@ function welcome(m) {
   setDot('ok');
   setLocked(m.locked);
   view.layout();
+  tvWelcome();
   if (!m.controlAllowed) toast('Control is turned off on the Mac. You can watch, but not click or type.', { ms: 5000 });
   else if (!m.accessibility) toast('Reach needs Accessibility permission on the Mac to click and type. Allow it in Reach\'s menu.', { error: true, ms: 7000 });
   keepAwake();
@@ -238,7 +240,7 @@ function initRemote() {
     button('play', 'Space', key(49), { text: 'Space' }));
 
   const apply = () => {
-    const on = !!prefs.remote;
+    const on = !!prefs.remote && !tvOn();
     $('#app').classList.toggle('remote', on);
     pad.classList.toggle('hidden', !on);
     btn.classList.toggle('on', on);
@@ -372,6 +374,7 @@ function boot() {
     showOverlay({ title: 'Open the secure address', ic: 'warn', text: 'Reach needs its https address. Open the setup page from the QR code in Reach\'s menu on the Mac.' });
     return;
   }
+  initTV();
   initBar();
   initControls();
   initSheets();

@@ -4,6 +4,10 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.5.0 · 2026-12-18
+
+- TV mode: use an Android TV (or a spare tablet) as a monitor for the Mac. Only the Mac's screen shows. OK on the remote opens big buttons for play/pause, back/forward, previous/next, volume, Space, Esc, full screen, which display to show, an extra display to extend onto, and the Mac's sound on the TV. The remote's own media keys go to the Mac. TVs turn it on by themselves; anything else can in More › Settings › TV.
+
 ## 1.4.5 · 2026-12-18
 
 - The pointer now moves across displays, like a mouse: swipe past an edge where another display sits (as arranged in System Settings › Displays) and the pointer carries on, and the phone switches to show that display. Edges with nothing beside them still stop the pointer.

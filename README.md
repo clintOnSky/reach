@@ -49,6 +49,22 @@ The certificate only lets your phone trust this Mac's own server; Reach never co
 When a phone pairs, the Mac asks **Allow “phone” to control this Mac?**: the code alone isn't enough. The QR code and setup link carry the code after `#`, so it never crosses the network.
 The copy buttons next to the QR code put the setup link or the app link on the Mac's clipboard, so you can send it to the phone yourself.
 
+## Android TV as a monitor
+TV mode shows only the Mac's screen, for a TV (or a spare tablet) used as a monitor. Android TV, Google TV and Fire TV
+turn it on by themselves; anything else can turn it on in More › Settings › TV.
+1. Install a browser on the TV (Android TV has none built in), for example TV Bro from the Play Store.
+2. Open the setup page's address on the TV: it's the link Reach's menu copies, typed into the TV's browser. Install
+   the certificate as for Android above (Settings › Device preferences › Security & restrictions on most TVs). Some
+   TVs hide the certificate setting; on those, Reach can't open in that browser.
+3. Open Reach and enter the 6-digit code from the Mac's menu bar with the remote.
+
+On the remote: **OK** opens big buttons for play/pause, back and forward, previous and next, the Mac's volume,
+Space, Esc, full screen, which display to show (or *Add extra display* to extend onto the TV instead of mirroring),
+and the Mac's sound on the TV. The arrows move between them; Back closes them. With the buttons closed, the remote's
+own play/pause, skip and fast-forward/rewind keys go to the Mac where the TV hands them to the browser, and ← → ↑ ↓
+are the Mac's arrow keys (in most video players: skip and volume). Netflix, the Apple TV app and other protected
+video go black on any captured screen, so watch those in the TV's own apps.
+
 ## Away from home (Tailscale)
 With [Tailscale](https://tailscale.com) signed in on the Mac and the phone (same account), Reach works from any network.
 Reach's menu lists a **Tailscale · 100.x.x.x** address. Pick it, then on the phone (while it's still at home) open that setup link,
