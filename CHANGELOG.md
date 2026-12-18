@@ -4,6 +4,12 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.5.1 · 2026-12-18
+
+- Runs on Intel Macs too: Reach was built for Apple silicon only, so on an Intel Mac it wouldn't open.
+- Opening Reach shows its window: the first time, and whenever it's opened again from Applications, Launchpad or Spotlight while it's running. Before, Reach lived only in the menu bar, so it seemed not to open, and on a MacBook with a full menu bar its icon could be hidden behind the notch with no way to reach it.
+- README: how to install on a Mac, including the "Open Anyway" step.
+
 ## 1.5.0 · 2026-12-18
 
 - TV mode: use an Android TV (or a spare tablet) as a monitor for the Mac. Only the Mac's screen shows. OK on the remote opens big buttons for play/pause, back/forward, previous/next, volume, Space, Esc, full screen, which display to show, an extra display to extend onto, and the Mac's sound on the TV. The remote's own media keys go to the Mac. TVs turn it on by themselves; anything else can in More › Settings › TV.

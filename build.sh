@@ -11,11 +11,12 @@ VERSION="$(<VERSION)"
 APP_ID="local.reach.companion" # changing it makes macOS forget Reach's permissions
 echo "Building Reach $VERSION"
 
-swift build -c release --arch arm64
+# Universal: Apple silicon and Intel Macs.
+swift build -c release --arch arm64 --arch x86_64
 APP=build/Reach.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp .build/arm64-apple-macosx/release/Reach "$APP/Contents/MacOS/Reach"
+cp .build/apple/Products/Release/Reach "$APP/Contents/MacOS/Reach"
 
 # App icon, drawn by Icon/render-icon.swift; the phone app's icons are made from the same drawing.
 [[ -f Icon/icon-1024.png ]] || swift Icon/render-icon.swift Icon/icon-1024.png 1024

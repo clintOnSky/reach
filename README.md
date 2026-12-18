@@ -22,8 +22,25 @@ update signed with it keeps them. It also makes `dist/Reach.dmg`, the installer.
 
 To update a Mac: open the dmg and drag Reach onto Applications (replace). Permissions and paired phones stay.
 
+## Install on a Mac
+Needs macOS 14 (Sonoma) or newer, on an Apple silicon or Intel Mac (Intel from 1.5.1).
+1. Download `Reach.dmg` from the latest release, open it and drag Reach into Applications.
+2. Open Reach. Reach isn't from the App Store, so the first time macOS says it can't verify it: click **Done**, then
+   go to System Settings › Privacy & Security, scroll down to *"Reach" was blocked*, click **Open Anyway** and
+   confirm with your password.
+3. A Reach window opens. Reach then lives in the menu bar as a phone icon. On a MacBook with a full menu bar the
+   icon can hide behind the notch: open Reach again from Applications (or Spotlight) and its window comes back.
+
+**Reach doesn't open, and macOS says it's in use when you bin it?** macOS is holding it at its security check: the
+*Open Anyway* question can open behind other windows, and Reach waits there (0 MB in Activity Monitor) until it's
+answered. Quit Reach in Activity Monitor (select it, click ⊗, Force Quit), open Reach again and look for the
+question, including behind other windows and on other desktops. If it still won't open, this tells macOS you trust
+this copy of Reach, then opens it:
+
+    xattr -dr com.apple.quarantine /Applications/Reach.app && open /Applications/Reach.app
+
 ## First run on the Mac
-Click the phone icon in the menu bar, then **Allow** next to Screen Recording and Accessibility.
+Click the phone icon in the menu bar (or open Reach again to get its window), then **Allow** next to Screen Recording and Accessibility.
 
 Optional, also in the menu:
 - **Copy from this Mac › Allow…**: on macOS 15.4 and later, the Mac asks before apps read the clipboard. Choose *Always Allow* so the phone can fetch what you copied on the Mac.

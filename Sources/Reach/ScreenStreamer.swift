@@ -46,16 +46,22 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
 
     func start(display: CGDirectDisplayID, quality: Quality, jpeg: Bool, audio: Bool) async throws {
         let gen = generation.withLock { $0 += 1; return $0 }
-        queueLock.lock()
-        let previous = lastStart
-        let mine = Task<Void, Error> {
-            await previous?.value
-            guard self.generation.value == gen else { return }
-            try await self.startNow(gen: gen, display: display, quality: quality, jpeg: jpeg, audio: audio)
+        let mine = enqueue { previous in
+            Task<Void, Error> {
+                await previous?.value
+                guard self.generation.value == gen else { return }
+                try await self.startNow(gen: gen, display: display, quality: quality, jpeg: jpeg, audio: audio)
+            }
         }
-        lastStart = Task { _ = try? await mine.value }
-        queueLock.unlock()
         try await mine.value
+    }
+
+    /// Makes the next start wait for the one before it.
+    private func enqueue(_ make: (Task<Void, Never>?) -> Task<Void, Error>) -> Task<Void, Error> {
+        queueLock.lock(); defer { queueLock.unlock() }
+        let mine = make(lastStart)
+        lastStart = Task { _ = try? await mine.value }
+        return mine
     }
 
     private func startNow(gen: Int, display: CGDirectDisplayID, quality: Quality, jpeg: Bool, audio: Bool) async throws {

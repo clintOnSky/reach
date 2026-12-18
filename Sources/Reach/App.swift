@@ -19,10 +19,37 @@ struct ReachApp: App {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var window: NSWindow?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         _ = KeyLayout.shared
         PhoneMic.shared.restoreAfterCrash()
         ReachServer.shared.start()
+        // The first time, show a window: a menu-bar-only app otherwise seems not to open at all, and on a MacBook with a
+        // full menu bar its icon can sit hidden behind the notch.
+        if !UserDefaults.standard.bool(forKey: "welcomed") {
+            UserDefaults.standard.set(true, forKey: "welcomed")
+            showWindow()
+        }
+    }
+
+    /// Opening Reach again (Finder, Launchpad, Spotlight) while it runs shows its window, so it's never out of reach.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showWindow()
+        return false
+    }
+
+    func showWindow() {
+        if window == nil {
+            let w = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+            w.title = "Reach"
+            w.isReleasedWhenClosed = false
+            w.contentViewController = NSHostingController(rootView: WindowView())
+            w.center()
+            window = w
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -116,6 +143,23 @@ final class Prefs: ObservableObject {
             check(10)
         }
         if remove { PhoneMic.shared.uninstall(completion: done) } else { PhoneMic.shared.install(completion: done) }
+    }
+}
+
+/// Reach's menu, in a window, with a word on where Reach lives.
+struct WindowView: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "iphone").font(.title3)
+                Text("Reach is running. It lives in the menu bar at the top of the screen, as this phone icon. If you can't see it there, the menu bar is full (on a MacBook, icons hide behind the notch): open Reach again from Applications to bring back this window.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(12)
+            .frame(width: 340, alignment: .leading)
+            Divider()
+            MenuView()
+        }
     }
 }
 
