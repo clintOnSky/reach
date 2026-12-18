@@ -4,6 +4,13 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.2.1 · 2026-12-18
+
+### Fixed
+- **Landscape: the top bar and key row came back hidden.** They folded away whenever the Type box was selected on a
+  short screen, even with the keyboard closed (closing it with Back leaves the box selected). Reach now watches for
+  the keyboard itself. The top bar always stays; the key row and tabs fold away only while the keyboard is up.
+
 ## 1.2.0 · 2026-12-18
 
 ### New

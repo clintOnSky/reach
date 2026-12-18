@@ -341,37 +341,33 @@ svg { display: block; }
   .toolbar { flex: none; }
   .tab span { display: none; }
 
-  /* The top bar, key row and tabs fold away while typing with the keyboard up (below) and slide back after. */
-  #bar, .toolbar, #tabs { max-height: 90px; --slide: -6px; }
-  #bar, #tabs { overflow: hidden; }
+  /* With the phone keyboard up only a strip of the page is left, so the key row and tabs fold away (smoothly) and
+     the Type box takes the room; they slide back when the keyboard closes. The top bar stays. The Type box must
+     stay in view: Android puts each letter at the start of a box it can't see. */
+  .toolbar, #tabs { max-height: 90px; --slide: -6px; }
+  #tabs { overflow: hidden; --slide: 6px; }
   .toolbar { overflow-y: hidden; }   /* it still scrolls sideways */
-  #tabs { --slide: 6px; }
   @media (prefers-reduced-motion: no-preference) {
-    #bar, .toolbar, #tabs {
+    .toolbar, #tabs {
       transition: max-height .32s cubic-bezier(.2, .8, .2, 1), padding .32s cubic-bezier(.2, .8, .2, 1),
                   opacity .22s ease, transform .32s cubic-bezier(.2, .8, .2, 1);
     }
   }
-
-  /* Typing with the phone keyboard up leaves only a strip of the page. The Type box takes the whole controls
-     column then, so it stays in view: Android puts each letter at the start of a box it can't see. */
-  @media (max-height: 300px) {
-    #app.typing #bar, #app.typing .toolbar, #app.typing #tabs {
-      max-height: 0; opacity: 0; padding-top: 0; padding-bottom: 0; transform: translateY(var(--slide)); pointer-events: none;
-    }
-    #app.typing #compose { padding-top: 4px; gap: 4px; overflow: hidden; }
-    #app.typing .compose-box { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-    #app.typing #composeText { flex: 1; min-height: 32px; max-height: none; height: auto; padding-top: 6px; padding-bottom: 6px; }
-    #app.typing .mic-status { min-height: 0; }
-    /* One line: the chips scroll sideways if they don't fit, and Send stays pinned to the right edge. */
-    #app.typing .compose-row { flex-wrap: nowrap; padding-bottom: 2px; white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
-    #app.typing .compose-row::-webkit-scrollbar { display: none; }
-    #app.typing .compose-row > * { flex: none; }
-    #app.typing .compose-row .grow { flex: 1; }
-    #app.typing .chip { height: 30px; padding: 0 10px; }
-    #app.typing .chip .press { display: none; }
-    #app.typing #btnSend { position: sticky; right: 0; height: 32px; box-shadow: -10px 0 8px -2px var(--panel); }
+  #app.kb .toolbar, #app.kb #tabs {
+    max-height: 0; opacity: 0; padding-top: 0; padding-bottom: 0; transform: translateY(var(--slide)); pointer-events: none;
   }
+  #app.kb #compose { padding-top: 4px; gap: 4px; overflow: hidden; }
+  #app.kb .compose-box { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #app.kb #composeText { flex: 1; min-height: 32px; max-height: none; height: auto; padding-top: 6px; padding-bottom: 6px; }
+  #app.kb .mic-status { min-height: 0; }
+  /* One line: the chips scroll sideways if they don't fit, and Send stays pinned to the right edge. */
+  #app.kb .compose-row { flex-wrap: nowrap; padding-bottom: 2px; white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
+  #app.kb .compose-row::-webkit-scrollbar { display: none; }
+  #app.kb .compose-row > * { flex: none; }
+  #app.kb .compose-row .grow { flex: 1; }
+  #app.kb .chip { height: 30px; padding: 0 10px; }
+  #app.kb .chip .press { display: none; }
+  #app.kb #btnSend { position: sticky; right: 0; height: 32px; box-shadow: -10px 0 8px -2px var(--panel); }
 
   /* Sheets open over the controls column instead of covering the screen. */
   .sheet {

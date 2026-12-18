@@ -742,8 +742,21 @@ function composeInit() {
   });
   ta.addEventListener('compositionend', () => { if (live.on) flushLive(); });
   // Lets the layout give the Type box room while it has the keyboard (see #app.typing in app.css).
-  ta.addEventListener('focus', () => $('#app').classList.add('typing'));
-  ta.addEventListener('blur', () => $('#app').classList.remove('typing'));
+  ta.addEventListener('focus', () => { $('#app').classList.add('typing'); keyboardCheck(); });
+  ta.addEventListener('blur', () => { $('#app').classList.remove('typing'); keyboardCheck(); });
+  // Whether the phone's keyboard is really up: the visible page is much shorter than this orientation's full
+  // height. Focus alone isn't enough, since closing the keyboard with Back leaves the box focused.
+  const tallest = { land: 0, port: 0 };
+  const keyboardCheck = () => {
+    const h = window.visualViewport?.height ?? innerHeight;
+    const k = innerWidth > innerHeight ? 'land' : 'port';
+    tallest[k] = Math.max(tallest[k], h);
+    const up = document.activeElement === ta && h < tallest[k] * 0.8;
+    $('#app').classList.toggle('kb', up);
+  };
+  window.visualViewport?.addEventListener('resize', keyboardCheck);
+  addEventListener('resize', keyboardCheck);
+  keyboardCheck();
 
   initMic(ta, () => live.on, showClear);
 
