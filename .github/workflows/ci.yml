@@ -1,0 +1,29 @@
+# Checks every pull request and every push to main: the Mac app and the microphone driver build, and the phone
+# app's JavaScript parses. Pull requests from forks run without secrets and with read-only access.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the Mac app
+        run: swift build -c release
+      - name: Build the microphone driver
+        run: |
+          clang -bundle -arch arm64 -arch x86_64 -O2 -Wall -mmacosx-version-min=14.0 \
+            -framework CoreAudio -framework CoreFoundation \
+            Driver/ReachMicrophone.c -o "$RUNNER_TEMP/ReachMicrophone"
+      - name: Check the phone app's JavaScript
+        run: for f in web/*.js web/js/*.js; do node --check "$f"; done

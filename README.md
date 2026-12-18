@@ -3,6 +3,10 @@
 See and control this Mac from your iPhone or Android phone, on the same Wi‑Fi. Reach is a menu-bar app on
 the Mac; the phone side is a web app it serves, which you add to your home screen.
 
+Reach is free and open source under the [GPL-3.0](LICENSE). Get the latest installer from
+[Releases](https://github.com/clintOnSky/reach/releases). Bug reports, ideas and pull requests are welcome: see
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Build
 `./build.sh` builds, signs (with the "Reach Signing" certificate, made on the first build and backed up to
 `~/Documents/Signing Certificates/Reach Signing.p12`) and installs `/Applications/Reach.app`.
@@ -95,3 +99,15 @@ With a phone's token (More › Settings › Shortcuts), any HTTPS client can cal
 - `web/` — the phone app. `Icon/render-icon.swift` draws the icons (a Mac and a phone; a touch on the phone ripples across the Mac's screen).
 - `scripts/` — release tools; `.github/workflows/release.yml` builds a release on GitHub when started by hand.
 - Settings and pairings: `~/Library/Application Support/Reach`.
+
+## Contributing
+See [CONTRIBUTING.md](CONTRIBUTING.md) for building, testing and sending pull requests. Report security problems
+privately as [SECURITY.md](SECURITY.md) describes, not as issues. Everyone taking part follows the
+[code of conduct](CODE_OF_CONDUCT.md).
+
+## License
+Copyright © 2026 clintOnSky and contributors.
+
+Reach is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License,
+version 3 or (at your option) any later version. It comes with no warranty. See [LICENSE](LICENSE). An app built on
+Reach that's shared with others must also be released, with its source, under the GPL.

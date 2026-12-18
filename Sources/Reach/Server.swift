@@ -52,9 +52,14 @@ final class ReachServer: ObservableObject {
     static let webRoot: URL = {
         if let env = ProcessInfo.processInfo.environment["REACH_WEB"] { return URL(fileURLWithPath: env) }
         if let r = Bundle.main.resourceURL?.appendingPathComponent("web"), FileManager.default.fileExists(atPath: r.path) { return r }
+        #if DEBUG
         // Running from the package (swift run): the web folder next to Sources.
         return URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("web")
+        #else
+        // Only in debug builds, so release builds don't carry the folder they were built in.
+        return URL(fileURLWithPath: "web")
+        #endif
     }()
 
     static var macName: String { SCDynamicStoreCopyComputerName(nil, nil) as String? ?? "Mac" }

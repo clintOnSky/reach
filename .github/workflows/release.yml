@@ -1,5 +1,5 @@
 # Builds Reach and publishes it to GitHub Releases. Runs only when you start it, with
-# 'scripts/release.sh github' or from the Actions tab, because Mac build time is limited on a private repo.
+# 'scripts/release.sh github' or from the Actions tab. Only the maintainer can start it, and pull requests never see its secrets.
 # To upload an installer built on your Mac instead, use 'scripts/release.sh local'.
 name: Release
 on:

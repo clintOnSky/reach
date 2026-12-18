@@ -4,6 +4,13 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.4.3 · 2026-12-18
+
+### Changed
+- **Reach is open source**, under the GPL-3.0. The repository now has contributing and security guides, issue and
+  pull request templates, and a check that runs on every pull request.
+- The app no longer contains the folder it was built in.
+
 ## 1.4.2 · 2026-12-18
 
 ### Fixed

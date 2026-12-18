@@ -1,0 +1,49 @@
+name: Bug report
+description: Something in Reach doesn't work the way it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead. Screenshots or a screen recording help a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen again
+      placeholder: |
+        1. Open Reach on the phone
+        2. Tap …
+        3. …
+  - type: input
+    id: version
+    attributes:
+      label: Reach version
+      description: Shown in Reach's menu on the Mac.
+      placeholder: "1.4.2"
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: Mac and macOS version
+      placeholder: "MacBook Air M2, macOS 26.1"
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone, and browser or home-screen app
+      placeholder: "Pixel 9, Chrome 140, installed to the home screen"
+    validations:
+      required: true
+  - type: dropdown
+    id: network
+    attributes:
+      label: How is the phone connected?
+      options:
+        - Same Wi-Fi as the Mac
+        - Tailscale
+        - Something else (say below)
