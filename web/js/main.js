@@ -145,6 +145,8 @@ function showRetry(text) {
 }
 
 function welcome(m) {
+  // The Mac can change display by itself (the pointer was pushed onto another one): reconnect to that one.
+  if (m.displayId && prefs.display !== m.displayId) { prefs.display = m.displayId; savePrefs(); }
   Object.assign(app, { live: true, mac: m.mac, displays: m.displays, displayId: m.displayId, control: m.control,
     accessibility: m.accessibility, passwordSaved: m.password, soundAllowed: m.sound, layout: m.layout });
   // Scroll the way the Mac's own trackpad does, until the user picks otherwise here.

@@ -4,6 +4,12 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.4.5 · 2026-12-18
+
+- The pointer now moves across displays, like a mouse: swipe past an edge where another display sits (as arranged in System Settings › Displays) and the pointer carries on, and the phone switches to show that display. Edges with nothing beside them still stop the pointer.
+- Smoother trackpad: the pointer no longer jumps back mid-swipe. Reach used to ask macOS where the pointer was before each move, and macOS sometimes answered with where it had been a moment earlier.
+- The cursor drawn on the phone no longer snaps back and forth while you swipe.
+
 ## 1.4.4 · 2026-12-18
 
 ### Fixed

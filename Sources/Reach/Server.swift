@@ -515,6 +515,7 @@ final class ReachServer: ObservableObject {
             ws.send(binary: Self.frame(type: type, key: key, ts: pts, data: data))
         }
         streamer.onAudio = { [weak self] data in self?.sendAudio(data) }
+        Input.shared.onCrossDisplay = { [weak self] id in DispatchQueue.main.async { self?.active?.showDisplay(id) } }
         streamer.onError = { [weak self] msg in
             DispatchQueue.main.async { self?.active?.send(["t": "error", "msg": msg]) }
         }
@@ -604,8 +605,10 @@ final class ReachServer: ObservableObject {
 
     private func cursorTick() {
         guard let ws = sink.value else { return }
-        let p = CGEvent(source: nil)?.location ?? .zero
         let seq = lastSeq.value
+        let placed = Input.shared.placed.value
+        // Right after Reach moves the pointer the system still reports where it was; report where Reach put it.
+        let p = Date().timeIntervalSince(placed.at) < 0.3 ? placed.p : (CGEvent(source: nil)?.location ?? .zero)
         let now = Date()
         guard p != lastCursor || seq != lastSentSeq || now.timeIntervalSince(lastCursorSent) > 1 else { return }
         lastCursor = p
@@ -713,6 +716,15 @@ final class Session: WebSocketDelegate {
         return ["app": id, "appName": a.localizedName ?? id]
     }
 
+    /// Shows another display: picked on the phone, or the pointer was pushed onto it.
+    func showDisplay(_ id: CGDirectDisplayID, force: Bool = false) {
+        guard force || id != displayID else { return }
+        displayID = id
+        if displayID != VirtualDisplay.shared.displayID { DisplayDimmer.shared.restore() }
+        server?.startStream(for: self)
+        sendWelcome()
+    }
+
     func sendWelcome() {
         isActive.value = true
         let displays = MacActions.displays()
@@ -790,8 +802,10 @@ final class Session: WebSocketDelegate {
         guard inputTypes.contains(t) else { return false }
         guard Settings.shared.allowControl else { return true }
         let input = Input.shared
-        if let s = o["s"] as? Int { server?.noteSeq(s) }
+        let seq = o["s"] as? Int
         input.queue.async { [self] in
+            // Count a move as done only once it's posted, so the phone never drops its guess for a move the Mac hasn't made.
+            defer { if let seq { server?.noteSeq(seq) } }
             switch t {
             case "mv": input.moveBy(dx: num(o["dx"]), dy: num(o["dy"]))
             case "ma": input.moveTo(nx: num(o["x"]), ny: num(o["y"]))
@@ -832,10 +846,7 @@ final class Session: WebSocketDelegate {
             if let q = o["q"] as? String, let qq = ScreenStreamer.Quality(rawValue: q) { quality = qq }
             server.startStream(for: self)
         case "display":
-            displayID = CGDirectDisplayID(int(o["id"]))
-            if displayID != VirtualDisplay.shared.displayID { DisplayDimmer.shared.restore() }
-            server.startStream(for: self)
-            sendWelcome()
+            showDisplay(CGDirectDisplayID(int(o["id"])), force: true)
         case "audio":
             audio = (o["on"] as? Bool) ?? false
             let on = audio && Settings.shared.allowSound

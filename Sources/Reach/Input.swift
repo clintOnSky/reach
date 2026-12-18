@@ -8,8 +8,10 @@ final class Input {
     static let shared = Input()
     let queue = DispatchQueue(label: "reach.input", qos: .userInteractive)
 
-    /// The display the phone is looking at. The pointer stays inside it.
+    /// The display the phone is looking at. The pointer stays inside it, unless it's pushed onto another display.
     var bounds = CGRect(x: 0, y: 0, width: 1440, height: 900)
+    /// Called on the input queue when the pointer is pushed past an edge onto another display, so the phone can show it.
+    var onCrossDisplay: ((CGDirectDisplayID) -> Void)?
     private var leftDown = false
     private var rightDown = false
     private var heldFlags: CGEventFlags = []
@@ -24,12 +26,39 @@ final class Input {
 
     var location: CGPoint { CGEvent(source: nil)?.location ?? .zero }
 
+    /// Where Reach last put the pointer, and when. Readable from any thread.
+    let placed = Locked<(p: CGPoint, at: Date)>((.zero, .distantPast))
+
+    /// Where the pointer is, for the next event. The system's answer lags behind events Reach has just posted,
+    /// and building on it made the pointer jump back mid-swipe, so while Reach is moving it, trust Reach's own record.
+    var pointer: CGPoint {
+        let last = placed.value
+        return Date().timeIntervalSince(last.at) < 0.3 ? last.p : location
+    }
+
     func moveBy(dx: Double, dy: Double) {
-        var p = location
+        var p = pointer
         if !bounds.contains(p) { p = CGPoint(x: bounds.midX, y: bounds.midY) }
+        // Past an edge where macOS has another display (as arranged in System Settings › Displays), carry on onto it,
+        // the way a mouse does. Edges with nothing beside them still stop the pointer.
+        let want = CGPoint(x: p.x + dx, y: p.y + dy)
+        if !bounds.contains(want), let (id, b) = Self.display(containing: want) {
+            bounds = b
+            move(to: want)
+            onCrossDisplay?(id)
+            return
+        }
         p.x = min(max(p.x + dx, bounds.minX), bounds.maxX - 1)
         p.y = min(max(p.y + dy, bounds.minY), bounds.maxY - 1)
         move(to: p)
+    }
+
+    private static func display(containing p: CGPoint) -> (CGDirectDisplayID, CGRect)? {
+        var ids = [CGDirectDisplayID](repeating: 0, count: 16)
+        var count: UInt32 = 0
+        guard CGGetActiveDisplayList(16, &ids, &count) == .success else { return nil }
+        for id in ids.prefix(Int(count)) where CGDisplayBounds(id).contains(p) { return (id, CGDisplayBounds(id)) }
+        return nil
     }
 
     func moveTo(nx: Double, ny: Double) {
@@ -43,12 +72,13 @@ final class Input {
         let button: CGMouseButton = rightDown ? .right : .left
         guard let e = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: p, mouseButton: button) else { return }
         e.flags = heldFlags
+        placed.value = (p, Date())
         post(e)
     }
 
     /// button: 0 left, 1 right, 2 middle.
     func button(_ b: Int, down: Bool, clicks: Int = 1) {
-        let p = location
+        let p = pointer
         let (type, mb): (CGEventType, CGMouseButton) = {
             switch b {
             case 1: return (down ? .rightMouseDown : .rightMouseUp, .right)
@@ -85,7 +115,7 @@ final class Input {
         e.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2, value: dx)
         if let f = CGEventField(rawValue: 99) { e.setIntegerValueField(f, value: Int64(phase)) }     // scroll phase
         if let f = CGEventField(rawValue: 123) { e.setIntegerValueField(f, value: Int64(momentum)) } // momentum phase
-        e.location = location
+        e.location = pointer
         e.flags = heldFlags
         post(e)
     }
