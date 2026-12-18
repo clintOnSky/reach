@@ -178,7 +178,9 @@ function scrollSafe(node, { tap, holdStart, holdEnd }) {
   node.addEventListener('mousedown', (e) => e.preventDefault()); // keep the phone keyboard open
   node.addEventListener('pointerdown', (e) => {
     start = { x: e.clientX, y: e.clientY, id: e.pointerId }; held = false; cancelled = false;
-    holdTimer = setTimeout(() => {
+    // Keys with nothing to do on a hold (plain keys, the + key) never go into a hold, so a slow
+    // tap still counts as a tap instead of being dropped.
+    if (holdStart) holdTimer = setTimeout(() => {
       if (!start || cancelled) return;
       held = true; node.classList.add('down'); node.setPointerCapture?.(start.id); haptic(); holdStart?.();
     }, 260);

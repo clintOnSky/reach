@@ -84,6 +84,8 @@ svg { display: block; }
   -webkit-overflow-scrolling: touch; touch-action: pan-x;
 }
 .toolbar::-webkit-scrollbar { display: none; }
+/* Room after the last key so the + isn't flush with the screen edge, where Android listens for the back swipe. */
+.toolbar::after { content: ''; flex: none; width: 16px; }
 .tb {
   flex: none; min-width: 42px; height: 36px; padding: 0 11px; border-radius: 9px;
   background: var(--key); font-size: 14px; font-weight: 500; display: grid; place-items: center;
