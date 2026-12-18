@@ -317,6 +317,18 @@ svg { display: block; }
   .toolbar { flex: none; }
   .tab span { display: none; }
 
+  /* Typing with the phone keyboard up leaves only a strip of the page. The Type box takes the whole controls
+     column then, so it stays in view: Android puts each letter at the start of a box it can't see. */
+  @media (max-height: 300px) {
+    #app.typing { grid-template-rows: 0 minmax(0, 1fr); }
+    #app.typing #bar, #app.typing .toolbar, #app.typing #tabs { display: none; }
+    #app.typing #compose { padding-top: 4px; gap: 4px; overflow: hidden; }
+    #app.typing .compose-box { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    #app.typing #composeText { flex: 1; min-height: 32px; max-height: none; height: auto; padding-top: 6px; padding-bottom: 6px; }
+    #app.typing .compose-row { flex-wrap: nowrap; padding-bottom: 2px; white-space: nowrap; }
+    #app.typing .mic-status { min-height: 0; }
+  }
+
   /* Sheets open over the controls column instead of covering the screen. */
   .sheet {
     left: auto; right: 0; top: 0; bottom: 0; width: max(var(--deck-w), 340px); max-height: none;

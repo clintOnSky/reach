@@ -4,6 +4,13 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.0.1 · 2026-12-18
+
+### Fixed
+- **Typing in landscape came out backwards.** With the phone keyboard up, the Type box was squeezed out of view,
+  so Android put each letter at the start. Now the Type box and Send take the whole controls column while the
+  keyboard is up; the key row and tabs come back when it closes.
+
 ## 1.0.0 · 2026-12-18
 
 The first release on GitHub.

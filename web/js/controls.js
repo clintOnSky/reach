@@ -728,6 +728,9 @@ function composeInit() {
     showClear();
   });
   ta.addEventListener('compositionend', () => { if (live.on) flushLive(); });
+  // Lets the layout give the Type box room while it has the keyboard (see #app.typing in app.css).
+  ta.addEventListener('focus', () => $('#app').classList.add('typing'));
+  ta.addEventListener('blur', () => $('#app').classList.remove('typing'));
 
   initMic(ta, () => live.on, showClear);
 
