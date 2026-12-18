@@ -791,8 +791,8 @@ function composeInit() {
 // after a pause, this keeps listening (restarting itself) until the mic button is tapped again.
 // Phones end a recognition session by themselves (after a pause, or about a minute), sometimes before
 // marking the last words final: those words are kept, not dropped. Some phones also repeat results they
-// already finalized, so each one is added once. "Listening…" shows only once the phone is really
-// listening, so the first words aren't lost while it starts.
+// already finalized, so each one is added once. "Listening…" shows once the phone says it's listening (or
+// after a moment, for phones that never say), so the first words aren't lost while it starts.
 function initMic(ta, isLive, changed) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const btn = $('#btnMic'), status = $('#micStatus');
@@ -831,8 +831,19 @@ function initMic(ta, isLive, changed) {
       listening = true;
       if (first) { setUI('on'); haptic(); } else if (!pending) status.textContent = 'Listening…';
     };
-    r.onstart = ready;
-    r.onaudiostart = ready;
+    r.onstart = () => { r.reported = true; ready(); };
+    r.onaudiostart = r.onstart;
+    // Some phones (iPhone) don't always say when they start listening: assume they are after a moment,
+    // rather than leaving "Starting…" up while nothing tells the user to talk.
+    setTimeout(ready, first ? 1200 : 0);
+    // Nothing at all from the phone: say so, and point to what works instead.
+    if (first) setTimeout(() => {
+      if (rec === r && wanted && !r.reported && !heard) {
+        toast(/iPhone|iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0
+          ? "Not hearing you? Dictation may not work in Reach's home-screen app on iPhone. Use the mic on the iPhone keyboard, or open Reach in Safari."
+          : "Not hearing you? Try the mic on the phone's keyboard instead.", { ms: 9000 });
+      }
+    }, 10000);
     r.onresult = (e) => {
       ready();
       heard = true;

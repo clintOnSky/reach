@@ -4,6 +4,11 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.5.4 · 2026-12-18
+
+- Dictation on iPhone: 1.5.3 could stay on "Starting…" for good, because the iPhone doesn't always say when it starts listening. Reach now shows "Listening…" after a moment anyway.
+- If the phone's recognizer doesn't respond at all, Reach suggests the keyboard's mic after 10 seconds.
+
 ## 1.5.3 · 2026-12-18
 
 - Dictation keeps everything you say. The phone's speech recognizer stops by itself every so often (after a pause, or about a minute) and Reach restarts it; the words it hadn't finished with were thrown away, so parts of what you said went missing. They're kept now, and words the phone repeats are added only once.
