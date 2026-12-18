@@ -56,8 +56,12 @@ final class Settings {
     }
 
     static var supportDir: URL {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        var dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Reach", isDirectory: true)
+        #if DEBUG
+        // Tests run a development copy with its own paired phones and certificates, so they can't touch the real ones.
+        if let test = ProcessInfo.processInfo.environment["REACH_SUPPORT_DIR"] { dir = URL(fileURLWithPath: test, isDirectory: true) }
+        #endif
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }

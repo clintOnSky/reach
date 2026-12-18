@@ -38,7 +38,8 @@ try your change on at least one real phone, and say which in the pull request. I
 Android phone: they differ in fullscreen, the keyboard, audio and installing to the home screen.
 
 For browser-driven tests, `REACH_TEST_CODE=<6 digits>` fixes the pairing code and `REACH_TEST_APPROVE=allow` approves
-new phones without the dialog. Use them only on a development copy. A test that drives the phone app can type, click
+new phones without the dialog, and `REACH_SUPPORT_DIR=<folder>` keeps the copy's paired phones and certificates in
+that folder instead of the real ones. Use them only on a development copy. A test that drives the phone app can type, click
 and press keys on the Mac running Reach, so don't point one at a Mac you're working on.
 
 ## Pull requests
