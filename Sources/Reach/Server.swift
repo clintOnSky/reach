@@ -519,10 +519,11 @@ final class ReachServer: ObservableObject {
         }
     }
 
-    /// The quiet-Mac setting changed in the menu: try the tap again and move the live session's sound over.
-    func soundSettingChanged() {
+    /// A sound setting changed in the menu: stop or start the live session's sound, and try the quiet-Mac tap again.
+    func soundSettingChanged(announce: Bool = false) {
         tapRefused = false
         guard let s = active else { return }
+        if announce && s.audio { s.toast(Settings.shared.allowSound ? "The Mac turned its sound back on" : "The Mac turned off sound on the phone") }
         let tap = useTap(for: s)
         Task { await streamer.setAudio(s.audio && Settings.shared.allowSound && !tap) }
         applySound(for: s)

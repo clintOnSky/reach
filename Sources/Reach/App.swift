@@ -36,7 +36,13 @@ final class Prefs: ObservableObject {
     private let s = Settings.shared
     @Published var allowControl: Bool { didSet { s.allowControl = allowControl } }
     @Published var shareClipboard: Bool { didSet { s.shareClipboard = shareClipboard } }
-    @Published var allowSound: Bool { didSet { s.allowSound = allowSound } }
+    @Published var allowSound: Bool {
+        didSet {
+            guard allowSound != oldValue else { return }
+            s.allowSound = allowSound
+            ReachServer.shared.soundSettingChanged(announce: true)
+        }
+    }
     @Published var keepAwake: Bool { didSet { s.keepAwake = keepAwake; ReachServer.shared.applyKeepAwake() } }
     @Published var pasteSentFiles: Bool { didSet { s.pasteSentFiles = pasteSentFiles } }
     @Published var keepMacQuiet: Bool {

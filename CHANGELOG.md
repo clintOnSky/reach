@@ -4,6 +4,13 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.1.2 · 2026-12-18
+
+### Fixed
+- **Turning off "Play Mac sound on the phone" works right away.** It used to wait for the phone to reconnect, so the
+  sound kept playing. Now the phone goes quiet (and the Mac plays its own sound again) as soon as you switch it off,
+  and the sound comes back when you switch it on.
+
 ## 1.1.1 · 2026-12-18
 
 ### Fixed
