@@ -4,6 +4,11 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.5.2 · 2026-12-18
+
+- Notarized by Apple: Reach is now signed with a Developer ID certificate and checked by Apple, so it opens on any Mac without "can't be verified" or Open Anyway. This should also fix Reach hanging at launch on some Macs (0 MB in Activity Monitor, "in use" when you try to bin it).
+- After updating, macOS asks once more for Screen Recording and Accessibility, because the signature changed. If Reach is already listed there but doesn't work, turn it off and on again.
+
 ## 1.5.1 · 2026-12-18
 
 - Runs on Intel Macs too: Reach was built for Apple silicon only, so on an Intel Mac it wouldn't open.

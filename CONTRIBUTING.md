@@ -18,8 +18,8 @@ You need a Mac with macOS 14 or later and Xcode (or the Xcode command line tools
   so a change to the phone side only needs a reload on the phone. Run it with
   `-httpsPort 9781 -setupPort 9780` to keep it apart from an installed Reach on 8781/8780.
 - `./build.sh` builds the full app, including the "Reach Microphone" audio driver, and installs it to
-  `/Applications/Reach.app`. The first time, it makes a "Reach Signing" certificate in your login keychain. That
-  certificate is yours, not the project's. macOS ties Screen Recording and Accessibility permission to it, so keep
+  `/Applications/Reach.app`. Unless you have a Developer ID certificate, it signs with a "Reach Signing" certificate
+  it makes in your login keychain the first time, and skips notarizing. That certificate is yours, not the project's. macOS ties Screen Recording and Accessibility permission to it, so keep
   it if you want rebuilds to keep those permissions.
 
 The phone side is plain HTML, CSS and JavaScript modules in `web/`, with no build step and no dependencies. Please

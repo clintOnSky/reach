@@ -8,38 +8,44 @@ Reach is free and open source under the [GPL-3.0](LICENSE). Get the latest insta
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Build
-`./build.sh` builds, signs (with the "Reach Signing" certificate, made on the first build and backed up to
-`~/Documents/Signing Certificates/Reach Signing.p12`) and installs `/Applications/Reach.app`.
-Keep that certificate: macOS ties Reach's Screen Recording and Accessibility permissions to it, so every
-update signed with it keeps them. It also makes `dist/Reach.dmg`, the installer.
+`./build.sh` builds, signs and installs `/Applications/Reach.app`, and makes `dist/Reach.dmg`, the installer.
+It signs with a *Developer ID Application* certificate when one is in the keychain, then has Apple notarize the app
+and the installer (a few minutes; `--no-notarize` skips it for a quick local build). That needs the notary login
+saved once: `xcrun notarytool store-credentials reach-notary --apple-id <Apple ID> --team-id <Team ID>`, with an
+app-specific password from account.apple.com. Without a Developer ID certificate it signs with "Reach Signing", a
+certificate it makes on the first build (backed up to `~/Documents/Signing Certificates/Reach Signing.p12`).
+Keep whichever certificate you use: macOS ties Reach's Screen Recording and Accessibility permissions to it, so
+every update signed with it keeps them.
 
 ## Releasing an update
 1. Raise the version in `VERSION` and add a `## <version> · <date>` section to `CHANGELOG.md`.
 2. `./build.sh`, then commit and push to `main`.
 3. `scripts/release.sh local` uploads `dist/Reach.dmg` to GitHub Releases (it checks the installer is signed with
-   "Reach Signing" and built from the pushed code). `scripts/release.sh github` has GitHub build it instead, signing
-   with the `REACH_SIGNING_P12` / `REACH_SIGNING_PASSWORD` repository secrets.
+   the Developer ID certificate, notarized, and built from the pushed code). `scripts/release.sh github`, which had
+   GitHub build it, is off until GitHub can notarize too.
 
 To update a Mac: open the dmg and drag Reach onto Applications (replace). Permissions and paired phones stay.
 
 ## Install on a Mac
 Needs macOS 14 (Sonoma) or newer, on an Apple silicon or Intel Mac (Intel from 1.5.1).
 1. Download `Reach.dmg` from the latest release, open it and drag Reach into Applications.
-2. Open Reach. Reach isn't from the App Store, so the first time macOS says it can't verify it: click **Done**, then
-   go to System Settings › Privacy & Security, scroll down to *"Reach" was blocked*, click **Open Anyway** and
-   confirm with your password.
+2. Open Reach. From 1.5.2 Reach is notarized by Apple, so it opens like any other app; macOS may ask once whether
+   to open an app downloaded from the internet. (1.5.1 and older weren't: macOS said it couldn't verify them, and
+   they needed **Open Anyway** in System Settings › Privacy & Security.)
 3. A Reach window opens. Reach then lives in the menu bar as a phone icon. On a MacBook with a full menu bar the
    icon can hide behind the notch: open Reach again from Applications (or Spotlight) and its window comes back.
 
-**Reach doesn't open, and macOS says it's in use when you bin it?** macOS is holding it at its security check: the
-*Open Anyway* question can open behind other windows, and Reach waits there (0 MB in Activity Monitor) until it's
-answered. Quit Reach in Activity Monitor (select it, click ⊗, Force Quit), open Reach again and look for the
-question, including behind other windows and on other desktops. If it still won't open, this tells macOS you trust
-this copy of Reach, then opens it:
+**Reach doesn't open, and macOS says it's in use when you bin it?** That was seen with 1.5.1 and older, which
+weren't notarized: macOS held Reach at its security check (0 MB in Activity Monitor). Quit Reach in Activity
+Monitor (select it, click ⊗, Force Quit), then install the latest version. If an old copy still won't open, this
+tells macOS you trust it, then opens it:
 
     xattr -dr com.apple.quarantine /Applications/Reach.app && open /Applications/Reach.app
 
 ## First run on the Mac
+Updating from 1.5.1 or older? 1.5.2 is signed with a new certificate, so macOS asks once more for Screen Recording
+and Accessibility (in System Settings, turn Reach off and on again if it's listed but doesn't work).
+
 Click the phone icon in the menu bar (or open Reach again to get its window), then **Allow** next to Screen Recording and Accessibility.
 
 Optional, also in the menu:

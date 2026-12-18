@@ -1,11 +1,20 @@
 #!/bin/zsh
 # Builds build/Reach.app and dist/Reach.dmg, then installs the app to /Applications.
-#   ./build.sh               build and install (quits a running Reach)
-#   ./build.sh --no-install  build only (what GitHub's release build does)
+#   ./build.sh                build, notarize and install (quits a running Reach)
+#   ./build.sh --no-install   build only (what GitHub's release build does)
+#   ./build.sh --no-notarize  skip Apple's check: quicker, for trying a change on this Mac only
 set -euo pipefail
 cd "$(dirname "$0")"
-INSTALL=1
-[[ "${1:-}" == --no-install || -n "${CI:-}" ]] && INSTALL=0
+INSTALL=1 NOTARIZE=1
+[[ -n "${CI:-}" ]] && INSTALL=0
+for a in "$@"; do
+  case "$a" in
+    --no-install) INSTALL=0 ;;
+    --no-notarize) NOTARIZE=0 ;;
+    *) echo "Unknown option: $a" >&2; exit 1 ;;
+  esac
+done
+NOTARY_PROFILE="${REACH_NOTARY_PROFILE:-reach-notary}" # saved once with: xcrun notarytool store-credentials reach-notary
 
 VERSION="$(<VERSION)"
 APP_ID="local.reach.companion" # changing it makes macOS forget Reach's permissions
@@ -59,16 +68,22 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSUIElement</key><true/>
   <key>NSAudioCaptureUsageDescription</key><string>Keeps this Mac quiet while its sound plays on your phone. Nothing is recorded or saved.</string>
   <key>NSBonjourServices</key><array><string>_reach._tcp</string></array>
+  <key>NSAppleEventsUsageDescription</key><string>Reach uses this to ask for your password when you install Reach Microphone.</string>
   <key>NSLocalNetworkUsageDescription</key><string>Reach lets your phone on the same network see and control this Mac.</string>
 </dict></plist>
 PLIST
 
-# Sign with the permanent "Reach Signing" certificate (20 years). macOS ties Screen Recording and Accessibility
-# permission to it, so installing an update keeps them. An ad-hoc signature is new on every build and makes macOS
-# forget them. On this Mac the certificate is in the login keychain, backed up in ~/Documents/Signing Certificates
-# (password in Keychain Access under "Reach Signing p12 password"). On GitHub it comes from the REACH_SIGNING_P12
-# (base64) and REACH_SIGNING_PASSWORD secrets.
+# Signing. macOS ties Screen Recording and Accessibility permission to the certificate, so every build must use
+# the same one, or people have to allow Reach again after updating.
+#  - Developer ID (the maintainer's Apple Developer certificate), when it's in the keychain: Apple then checks
+#    ("notarizes") the installer, so Reach opens on any Mac without a warning.
+#  - Otherwise "Reach Signing", a certificate made on the first build (20 years). Fine for your own Mac; other Macs
+#    need "Open Anyway". Backed up in ~/Documents/Signing Certificates (password in Keychain Access under
+#    "Reach Signing p12 password"). On GitHub it comes from the REACH_SIGNING_P12 (base64) and
+#    REACH_SIGNING_PASSWORD secrets.
 IDENTITY="Reach Signing"
+DEV_ID="$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)"
+[[ -n "$DEV_ID" && -z "${REACH_SIGNING_P12:-}" ]] && IDENTITY="$DEV_ID"
 BACKUP_DIR="$HOME/Documents/Signing Certificates"
 WORK="$(mktemp -d)"
 cleanup() { rm -rf "$WORK"; }
@@ -93,6 +108,8 @@ if [[ -n "${REACH_SIGNING_P12:-}" ]]; then
 elif [[ -n "${CI:-}" ]]; then
   echo "The REACH_SIGNING_P12 secret is missing. Without it, everyone who updates would have to allow Reach again." >&2
   exit 1
+elif [[ "$IDENTITY" == "Developer ID"* ]]; then
+  SIGN_ARGS=(--sign "$IDENTITY")
 else
   if ! security find-certificate -c "$IDENTITY" >/dev/null 2>&1; then
     echo "Making the '$IDENTITY' certificate (once)"
@@ -121,9 +138,56 @@ CNF
   fi
   SIGN_ARGS=(--sign "$IDENTITY")
 fi
+if [[ "$IDENTITY" == "Developer ID"* ]]; then
+  # Notarizing needs the hardened runtime and a secure timestamp.
+  SIGN_ARGS+=(--options runtime --timestamp)
+else
+  NOTARIZE=0
+fi
 codesign --force "${SIGN_ARGS[@]}" --identifier local.reach.microphone "$DRIVER"
-codesign --force "${SIGN_ARGS[@]}" --identifier "$APP_ID" "$APP"
+codesign --force "${SIGN_ARGS[@]}" --entitlements Reach.entitlements --identifier "$APP_ID" "$APP"
 codesign --verify --strict "$APP"
+
+# Apple's check. It takes a few minutes (much longer the first time); the "ticket" it gives is stapled to the
+# app and the installer, so macOS can open them even offline. Apple's servers sometimes answer with an error
+# page when busy, so sending is tried 3 times and waiting keeps asking, for up to 6 hours.
+json() { /usr/bin/plutil -extract "$1" raw -o - - 2>/dev/null; }
+notarize() {
+  echo "Sending $(basename "$1") to Apple to be notarized…"
+  local out id="" verdict="" n
+  for n in 1 2 3; do
+    out="$(xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" --output-format json 2>"$WORK/notary.err")" &&
+      id="$(json id <<< "$out")" && [[ -n "$id" ]] && break
+    id=""; echo "Couldn't send it (try $n of 3): $(tail -1 "$WORK/notary.err")" >&2; sleep 30
+  done
+  [[ -n "$id" ]] || { echo "Notarizing failed: Apple's server didn't take it. Try again later." >&2; exit 1; }
+  echo "  id: $id"
+  for n in $(seq 1 720); do
+    verdict="$(xcrun notarytool info "$id" --keychain-profile "$NOTARY_PROFILE" --output-format json 2>/dev/null | json status)" || verdict=""
+    case "$verdict" in
+      Accepted) echo "  status: Accepted"; return 0 ;;
+      Invalid|Rejected)
+        echo "  status: $verdict" >&2
+        xcrun notarytool log "$id" --keychain-profile "$NOTARY_PROFILE" >&2 || true
+        echo "Apple didn't accept it (details above)." >&2; exit 1 ;;
+    esac
+    (( n % 10 == 0 )) && echo "  still waiting for Apple (${verdict:-no answer}), $((n / 2)) min"
+    sleep 30
+  done
+  echo "Apple hadn't answered after 6 hours. Check later with: xcrun notarytool info $id --keychain-profile $NOTARY_PROFILE" >&2
+  exit 1
+}
+if (( NOTARIZE )); then
+  if ! xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1; then
+    echo "Can't notarize: no '$NOTARY_PROFILE' login saved. Run once:" >&2
+    echo "  xcrun notarytool store-credentials $NOTARY_PROFILE --apple-id <your Apple ID> --team-id <your Team ID>" >&2
+    echo "or build with --no-notarize to skip it." >&2
+    exit 1
+  fi
+  ditto -c -k --keepParent "$APP" "$WORK/Reach.zip"
+  notarize "$WORK/Reach.zip"
+  xcrun stapler staple -q "$APP"
+fi
 
 # Installer: the app and a link to Applications.
 mkdir -p "$WORK/dmg" dist
@@ -131,7 +195,15 @@ cp -R "$APP" "$WORK/dmg/"
 ln -s /Applications "$WORK/dmg/Applications"
 rm -f dist/Reach.dmg
 hdiutil create -quiet -volname Reach -srcfolder "$WORK/dmg" -fs APFS -format UDZO dist/Reach.dmg
-echo "Built dist/Reach.dmg ($(du -h dist/Reach.dmg | cut -f1 | xargs)), signed with: $IDENTITY"
+if [[ "$IDENTITY" == "Developer ID"* ]]; then
+  codesign --force --sign "$IDENTITY" --timestamp dist/Reach.dmg
+fi
+if (( NOTARIZE )); then
+  notarize dist/Reach.dmg
+  xcrun stapler staple -q dist/Reach.dmg
+  spctl -a -t open --context context:primary-signature dist/Reach.dmg 2>/dev/null && echo "Gatekeeper accepts dist/Reach.dmg"
+fi
+echo "Built dist/Reach.dmg ($(du -h dist/Reach.dmg | cut -f1 | xargs)), signed with: $IDENTITY$( (( NOTARIZE )) && echo ', notarized')"
 
 if (( INSTALL )); then
   pkill -x Reach 2>/dev/null && sleep 1 || true

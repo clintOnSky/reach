@@ -1,7 +1,7 @@
 #!/bin/bash
 # Publishes the version in VERSION to GitHub Releases.
 #   scripts/release.sh local    uploads dist/Reach.dmg, built on this Mac with ./build.sh (no GitHub build time)
-#   scripts/release.sh github   has GitHub build the installer and publish it
+#   scripts/release.sh github   has GitHub build the installer and publish it (off for now: GitHub can't notarize yet)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 stop() { echo "Not released: $*" >&2; exit 1; }
@@ -22,6 +22,7 @@ FOUND="$(git ls-remote origin "refs/tags/$TAG")"
 scripts/release-notes.sh "$VERSION" >/dev/null || stop "add a '## $VERSION' section to CHANGELOG.md, then commit and push it."
 
 if [ "$MODE" = github ]; then
+  stop "GitHub's build isn't notarized by Apple yet, so other Macs would block it. Use 'scripts/release.sh local'."
   gh workflow run release.yml --ref main
   echo "GitHub is building $TAG. Check it with 'gh run list --workflow release.yml'."
   exit 0
@@ -37,9 +38,11 @@ cp dist/Reach.dmg "$WORK/Reach.dmg"
 mkdir "$MOUNT"
 hdiutil attach "$WORK/Reach.dmg" -quiet -nobrowse -readonly -mountpoint "$MOUNT" || stop "dist/Reach.dmg won't open. Run ./build.sh."
 codesign --verify --strict "$MOUNT/Reach.app" || stop "the app's signature is broken. Run ./build.sh."
-# Signed with anything else, everyone who updates would have to allow Reach again.
-[[ "$(codesign -dvv "$MOUNT/Reach.app" 2>&1)" == *"Authority=Reach Signing"* ]] ||
-  stop "dist/Reach.dmg isn't signed with the 'Reach Signing' certificate. Run ./build.sh on the Mac that has it."
+# Signed with anything else, everyone who updates would have to allow Reach again; not notarized, other Macs block it.
+[[ "$(codesign -dvv "$MOUNT/Reach.app" 2>&1)" == *"Authority=Developer ID Application: "* ]] ||
+  stop "dist/Reach.dmg isn't signed with the Developer ID certificate. Run ./build.sh on the Mac that has it."
+xcrun stapler validate -q "$MOUNT/Reach.app" && xcrun stapler validate -q "$WORK/Reach.dmg" ||
+  stop "dist/Reach.dmg isn't notarized. Run ./build.sh without --no-notarize."
 info() { plutil -extract "$1" raw -o - "$MOUNT/Reach.app/Contents/Info.plist" 2>/dev/null || true; }
 BUILT="$(info CFBundleShortVersionString)"
 [ "$BUILT" = "$VERSION" ] || stop "dist/Reach.dmg is version ${BUILT:-unknown}, not $VERSION. Run ./build.sh."

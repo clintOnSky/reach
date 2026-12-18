@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Used with the hardened runtime (Developer ID builds). -->
+<plist version="1.0"><dict>
+  <!-- The Mac's sound, heard on the phone, and Reach Microphone's audio. -->
+  <key>com.apple.security.device.audio-input</key><true/>
+  <!-- "Install" for Reach Microphone asks for the Mac password through AppleScript. -->
+  <key>com.apple.security.automation.apple-events</key><true/>
+</dict></plist>
