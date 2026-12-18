@@ -4,6 +4,13 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.3.1 · 2026-12-18
+
+### Fixed
+- **The dictation button in Type was gone.** The new top-bar microphone button shared its internal name, so the
+  dictation button never switched on, and tapping the top-bar one could start dictation too. Each one now does only
+  its own job: the one in Type turns speech into text, the one in the top bar lets the Mac hear you.
+
 ## 1.3.0 · 2026-12-18
 
 ### New

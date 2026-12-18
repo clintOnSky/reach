@@ -7,7 +7,7 @@ let stream = null, ctx = null, node = null;
 let want = false;       // the user turned it on (kept across reconnects)
 let live = false;       // the Mac said it's playing it
 
-const btn = () => $('#btnMic');
+const btn = () => $('#btnVoice');
 
 function render() {
   const b = btn();
