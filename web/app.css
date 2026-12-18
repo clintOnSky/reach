@@ -237,6 +237,8 @@ svg { display: block; }
   align-items: center; gap: 6px; font-size: 12px; text-align: center; min-height: 72px; justify-content: center;
 }
 .tile:active { background: var(--key-hi); }
+.tile.flash { animation: tileFlash .45s ease-out; }
+@keyframes tileFlash { from { background: var(--accent); color: #fff; } }
 .tile.on { background: var(--accent); color: #fff; }
 .tile svg { width: 24px; height: 24px; }
 .seg { display: flex; background: var(--raised); border-radius: 10px; padding: 3px; gap: 3px; }

@@ -195,7 +195,11 @@ export function onMenus(msg) {
 // ---- More ----
 
 function tile(ic, label, fn, on = false) {
-  const t = el('button', { class: 'tile' + (on ? ' on' : ''), onclick: () => { haptic(); fn(t); } });
+  // A short flash shows the tap went through, since most tiles leave the sheet open.
+  const t = el('button', { class: 'tile' + (on ? ' on' : ''), onclick: () => {
+    haptic(); fn(t);
+    t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash');
+  } });
   t.innerHTML = icon(ic);
   t.append(el('span', {}, label));
   return t;
@@ -205,12 +209,12 @@ function showMore() {
   title(app.mac || 'More');
   body.append(el('div', { class: 'section' }, 'Mac'),
     el('div', { class: 'tiles' },
-      tile('lock', 'Lock', () => { send({ t: 'sys', a: 'lock' }); closeSheet(); }),
-      tile('unlock', 'Unlock', () => { send({ t: 'sys', a: 'unlock' }); closeSheet(); }),
+      tile('lock', 'Lock', () => { send({ t: 'sys', a: 'lock' }); }),
+      tile('unlock', 'Unlock', () => { send({ t: 'sys', a: 'unlock' }); }),
       tile('sleep', 'Sleep', () => confirmThen('Put the Mac to sleep? You can\'t wake it from the phone.', () => send({ t: 'sys', a: 'sleep' }))),
-      tile('screenOff', 'Screen off', () => { send({ t: 'sys', a: 'displaysleep' }); closeSheet(); }),
-      tile('sun', 'Wake screen', () => { send({ t: 'sys', a: 'wake' }); closeSheet(); }),
-      tile('forceQuit', 'Force Quit', () => { send({ t: 'sys', a: 'forcequit' }); closeSheet(); }),
+      tile('screenOff', 'Screen off', () => { send({ t: 'sys', a: 'displaysleep' }); }),
+      tile('sun', 'Wake screen', () => { send({ t: 'sys', a: 'wake' }); }),
+      tile('forceQuit', 'Force Quit', () => { send({ t: 'sys', a: 'forcequit' }); }),
     ));
 
   body.append(el('div', { class: 'section' }, 'Windows'),
@@ -263,8 +267,9 @@ function showMore() {
     ));
 }
 
-function sys(a) { send({ t: 'sys', a }); closeSheet(); }
-function win(a) { send({ t: 'win', a }); closeSheet(); }
+// These leave the sheet open, so several can be used in a row.
+function sys(a) { send({ t: 'sys', a }); }
+function win(a) { send({ t: 'win', a }); }
 
 function confirmThen(msg, fn) {
   if (confirm(msg)) { fn(); closeSheet(); }
