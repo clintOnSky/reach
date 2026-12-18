@@ -4,6 +4,12 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.5.3 · 2026-12-18
+
+- Dictation keeps everything you say. The phone's speech recognizer stops by itself every so often (after a pause, or about a minute) and Reach restarts it; the words it hadn't finished with were thrown away, so parts of what you said went missing. They're kept now, and words the phone repeats are added only once.
+- Dictation no longer cuts off your first words: after you tap the mic it says "Starting…" until the phone is really listening, then "Listening…" (with a tap you can feel).
+- If dictation can't run on a phone (no internet for the recognizer, or it keeps stopping at once), it says so instead of silently restarting.
+
 ## 1.5.2 · 2026-12-18
 
 - Notarized by Apple: Reach is now signed with a Developer ID certificate and checked by Apple, so it opens on any Mac without "can't be verified" or Open Anyway. This should also fix Reach hanging at launch on some Macs (0 MB in Activity Monitor, "in use" when you try to bin it).

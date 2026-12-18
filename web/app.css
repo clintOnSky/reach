@@ -185,6 +185,7 @@ svg { display: block; }
 .chip.mic { padding: 0 10px; }
 .chip.mic svg { width: 18px; height: 18px; }
 .chip.mic[aria-pressed="true"] { background: var(--bad); color: #fff; animation: micPulse 1.4s ease-in-out infinite; }
+.chip.mic.starting { animation: none; opacity: .65; }
 @keyframes micPulse { 50% { box-shadow: 0 0 0 5px rgba(255, 93, 93, .25); } }
 .mic-status { font-size: 13px; color: var(--dim); padding: 0 4px; min-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .compose-row { display: flex; gap: 6px; align-items: center; padding-bottom: 4px; }

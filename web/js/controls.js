@@ -789,18 +789,24 @@ function composeInit() {
 
 // Dictation with the browser's own speech recognition. Unlike the phone keyboard's mic, which gives up
 // after a pause, this keeps listening (restarting itself) until the mic button is tapped again.
+// Phones end a recognition session by themselves (after a pause, or about a minute), sometimes before
+// marking the last words final: those words are kept, not dropped. Some phones also repeat results they
+// already finalized, so each one is added once. "Listening…" shows only once the phone is really
+// listening, so the first words aren't lost while it starts.
 function initMic(ta, isLive, changed) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const btn = $('#btnMic'), status = $('#micStatus');
   if (!SR) return;
   btn.classList.remove('hidden');
   btn.innerHTML = icon('mic');
-  let rec = null, wanted = false;
+  let rec = null, wanted = false, quickEnds = 0;
 
-  const setUI = (on) => {
-    btn.setAttribute('aria-pressed', on);
-    status.classList.toggle('hidden', !on);
-    if (on) status.textContent = 'Listening…';
+  const setUI = (state) => {   // 'off' | 'starting' | 'on'
+    btn.setAttribute('aria-pressed', state !== 'off');
+    btn.classList.toggle('starting', state === 'starting');
+    status.classList.toggle('hidden', state === 'off');
+    if (state === 'starting') status.textContent = 'Starting… speak when it says Listening';
+    if (state === 'on') status.textContent = 'Listening…';
   };
   const addText = (text) => {
     text = text.trim();
@@ -811,39 +817,66 @@ function initMic(ta, isLive, changed) {
     ta.scrollTop = ta.scrollHeight;
     changed();
   };
-  const start = () => {
-    rec = new SR();
-    rec.continuous = true;
-    rec.interimResults = true;
-    rec.lang = navigator.language || 'en-US';
-    rec.onresult = (e) => {
-      let interim = '';
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const r = e.results[i];
-        if (r.isFinal) addText(r[0].transcript); else interim += r[0].transcript;
-      }
-      status.textContent = interim ? interim : 'Listening…';
+  const start = (first) => {
+    const r = new SR();
+    rec = r;
+    const added = new Set();   // results already added, by position in this session
+    let pending = '', heard = false, listening = false;
+    const began = Date.now();
+    r.continuous = true;
+    r.interimResults = true;
+    r.lang = navigator.language || 'en-US';
+    const ready = () => {
+      if (listening || rec !== r || !wanted) return;
+      listening = true;
+      if (first) { setUI('on'); haptic(); } else if (!pending) status.textContent = 'Listening…';
     };
-    rec.onerror = (e) => {
+    r.onstart = ready;
+    r.onaudiostart = ready;
+    r.onresult = (e) => {
+      ready();
+      heard = true;
+      pending = '';
+      for (let i = 0; i < e.results.length; i++) {
+        const res = e.results[i];
+        if (!res.isFinal) pending += res[0].transcript;
+        else if (!added.has(i)) { added.add(i); addText(res[0].transcript); }
+      }
+      if (rec === r && wanted) status.textContent = pending.trim() || 'Listening…';
+    };
+    r.onerror = (e) => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') {
         wanted = false;
         toast(e.error === 'audio-capture' ? 'No microphone available' : 'Allow the microphone for this page to dictate', { error: true });
+      } else if (e.error === 'network') {
+        wanted = false;
+        toast('Dictation needs the internet on this phone', { error: true });
       }
     };
-    rec.onend = () => {
-      if (wanted && !document.hidden) setTimeout(() => { if (wanted) { try { start(); } catch { stop(); } } }, 120);
-      else setUI(false);
+    r.onend = () => {
+      // Words the phone heard but hadn't marked final when it stopped.
+      if (pending.trim()) addText(pending);
+      pending = '';
+      if (rec !== r) return;
+      // A phone that keeps ending at once (no microphone, recognizer unavailable) would otherwise restart forever.
+      quickEnds = !heard && Date.now() - began < 1000 ? quickEnds + 1 : 0;
+      if (wanted && !document.hidden && quickEnds < 5) {
+        try { start(false); } catch { setTimeout(() => { if (wanted && rec === r) { try { start(false); } catch { stop(); } } }, 250); }
+      } else {
+        if (wanted && quickEnds >= 5) toast('Dictation keeps stopping on this phone. Try the keyboard\'s mic instead.', { error: true, ms: 6000 });
+        wanted = false; rec = null; setUI('off');
+      }
     };
-    rec.start();
-    setUI(true);
+    r.start();
   };
-  const stop = () => { wanted = false; try { rec?.stop(); } catch {} setUI(false); };
+  const stop = () => { wanted = false; try { rec?.stop(); } catch {} setUI('off'); };
   btn.addEventListener('mousedown', (e) => e.preventDefault());
   btn.addEventListener('click', () => {
     haptic();
     if (wanted) { stop(); return; }
-    wanted = true;
-    try { start(); } catch { wanted = false; toast('Dictation couldn\'t start', { error: true }); }
+    wanted = true; quickEnds = 0;
+    setUI('starting');
+    try { start(true); } catch { wanted = false; setUI('off'); toast('Dictation couldn\'t start', { error: true }); }
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden && wanted) stop(); });
   on('panel', (name) => { if (name !== 'compose' && wanted) stop(); });
