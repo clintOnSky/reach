@@ -4,6 +4,12 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.4.2 · 2026-12-18
+
+### Fixed
+- **Back closes the sheet.** The phone's back button or edge swipe closes an open sheet instead of leaving Reach for
+  the previous web page. A sheet opened from another (More, then Settings) goes back to the one it came from.
+
 ## 1.4.1 · 2026-12-18
 
 ### Changed

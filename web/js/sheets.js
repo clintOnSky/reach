@@ -6,7 +6,20 @@ import { startAudio } from './audio.js';
 const sheet = $('#sheet'), scrim = $('#sheetScrim'), body = $('#sheetBody');
 let current = '';
 
+// The phone's back button or gesture closes the sheet instead of leaving the page. Each sheet adds a step to the
+// browser's history; a sheet opened from another (More, then Settings) goes back to the one it came from.
+let depth = 0;      // history steps the open sheets added
+let under = [];     // sheets beneath the one showing
+
 export function openSheet(name) {
+  if (current !== name) {
+    if (current) under.push(current);
+    history.pushState({ reachSheet: ++depth }, '');
+  }
+  show(name);
+}
+
+function show(name) {
   current = name;
   closing++;
   body.replaceChildren();
@@ -17,11 +30,28 @@ export function openSheet(name) {
     settings: showSettings, clipboard: showClipboard, shortcuts: showShortcuts, shot: showShot, install: showInstall })[name]?.();
 }
 
+/// Takes back the history steps the sheets added, so the next back press leaves Reach as usual.
+function unwind() {
+  current = ''; under = [];
+  if (depth) { const n = depth; depth = 0; history.go(-n); }
+}
+
+addEventListener('popstate', (e) => {
+  const d = e.state?.reachSheet || 0;
+  if (d > depth) { history.go(depth - d); return; }  // forward into a sheet that's already closed
+  if (d === depth) return;
+  depth = d;
+  if (d === 0) { haptic(); dismissSheet(); return; }
+  const name = under[d - 1];
+  under.length = d - 1;
+  show(name);
+});
+
 let closing = 0;
 
 export function closeSheet() {
+  unwind();
   closing++;
-  current = '';
   sheet.classList.add('hidden');
   scrim.classList.add('hidden');
   sheet.style.transition = sheet.style.transform = scrim.style.transition = scrim.style.opacity = '';
@@ -36,6 +66,7 @@ const place = (d, px) => { sheet.style.transform = `translate${d.axis}(${px}px)`
 /// Slides the sheet out and then closes it.
 function dismissSheet() {
   if (sheet.classList.contains('hidden')) return;
+  unwind();
   const d = exitDir();
   const size = d.axis === 'Y' ? sheet.offsetHeight : sheet.offsetWidth;
   const id = ++closing;
