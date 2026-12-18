@@ -1,0 +1,41 @@
+# Builds Reach and publishes it to GitHub Releases. Runs only when you start it, with
+# 'scripts/release.sh github' or from the Actions tab, because Mac build time is limited on a private repo.
+# To upload an installer built on your Mac instead, use 'scripts/release.sh local'.
+name: Release
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26 # builds with the same Xcode generation as this Mac
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check this version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(cat VERSION)"
+          tags="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')"
+          if grep -qxF "refs/tags/$tag" <<< "$tags"; then
+            echo "::error::$tag already exists. Raise the version first."
+            exit 1
+          fi
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+      - name: Read the release notes from CHANGELOG.md
+        run: scripts/release-notes.sh "${TAG#v}" > "$RUNNER_TEMP/notes.md"
+      - run: ./build.sh --no-install
+        env:
+          # Reach's permanent signing certificate, so people keep their permissions when they update.
+          REACH_SIGNING_P12: ${{ secrets.REACH_SIGNING_P12 }}
+          REACH_SIGNING_PASSWORD: ${{ secrets.REACH_SIGNING_PASSWORD }}
+      - name: Publish the installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$TAG" dist/Reach.dmg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Reach ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"

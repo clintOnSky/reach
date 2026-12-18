@@ -1,11 +1,11 @@
 #!/bin/zsh
-# Builds build/Reach.app and installs it to /Applications.
+# Builds build/Reach.app and dist/Reach.dmg, then installs the app to /Applications.
 #   ./build.sh               build and install (quits a running Reach)
-#   ./build.sh --no-install  build only
+#   ./build.sh --no-install  build only (what GitHub's release build does)
 set -euo pipefail
 cd "$(dirname "$0")"
 INSTALL=1
-[[ "${1:-}" == --no-install ]] && INSTALL=0
+[[ "${1:-}" == --no-install || -n "${CI:-}" ]] && INSTALL=0
 
 VERSION="$(<VERSION)"
 APP_ID="local.reach.companion" # changing it makes macOS forget Reach's permissions
@@ -43,6 +43,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleIconFile</key><string>Reach</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$VERSION</string>
+  <key>ReachSourceID</key><string>$(scripts/source-id.sh)</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>LSUIElement</key><true/>
@@ -52,18 +53,41 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 
-# Sign with the permanent "Reach Signing" certificate. macOS ties Screen Recording and Accessibility permission
-# to it, so rebuilding keeps them. An ad-hoc signature is new on every build and makes macOS forget them.
-# First build: the certificate is made here, added to the login keychain, and backed up (with its password in
-# Keychain Access under "Reach Signing p12 password").
+# Sign with the permanent "Reach Signing" certificate (20 years). macOS ties Screen Recording and Accessibility
+# permission to it, so installing an update keeps them. An ad-hoc signature is new on every build and makes macOS
+# forget them. On this Mac the certificate is in the login keychain, backed up in ~/Documents/Signing Certificates
+# (password in Keychain Access under "Reach Signing p12 password"). On GitHub it comes from the REACH_SIGNING_P12
+# (base64) and REACH_SIGNING_PASSWORD secrets.
 IDENTITY="Reach Signing"
 BACKUP_DIR="$HOME/Documents/Signing Certificates"
 WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
-if ! security find-certificate -c "$IDENTITY" >/dev/null 2>&1; then
-  echo "Making the '$IDENTITY' certificate (once)"
-  P12_PW="$(/usr/bin/openssl rand -hex 16)"
-  cat > "$WORK/cert.cnf" <<CNF
+cleanup() { rm -rf "$WORK"; }
+trap cleanup EXIT
+if [[ -n "${REACH_SIGNING_P12:-}" ]]; then
+  KEYCHAIN="$WORK/signing.keychain-db"
+  KEYCHAIN_PW="$(openssl rand -hex 16)"
+  security create-keychain -p "$KEYCHAIN_PW" "$KEYCHAIN"
+  security set-keychain-settings -lut 3600 "$KEYCHAIN"
+  security unlock-keychain -p "$KEYCHAIN_PW" "$KEYCHAIN"
+  base64 --decode <<< "$REACH_SIGNING_P12" > "$WORK/signing.p12"
+  security import "$WORK/signing.p12" -k "$KEYCHAIN" -P "${REACH_SIGNING_PASSWORD:-}" -T /usr/bin/codesign >/dev/null
+  rm -f "$WORK/signing.p12"
+  # Lets codesign use the key without a "codesign wants to use your keychain" prompt, which would hang on GitHub.
+  security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PW" "$KEYCHAIN" >/dev/null
+  OLD_KEYCHAINS=()
+  while IFS= read -r k; do OLD_KEYCHAINS+=("$(xargs <<< "$k")"); done < <(security list-keychains -d user)
+  security list-keychains -d user -s "$KEYCHAIN" "${OLD_KEYCHAINS[@]}"
+  restore_keychains() { security list-keychains -d user -s "${OLD_KEYCHAINS[@]}"; security delete-keychain "$KEYCHAIN" 2>/dev/null || true; }
+  trap 'restore_keychains; cleanup' EXIT
+  SIGN_ARGS=(--sign "$IDENTITY" --keychain "$KEYCHAIN")
+elif [[ -n "${CI:-}" ]]; then
+  echo "The REACH_SIGNING_P12 secret is missing. Without it, everyone who updates would have to allow Reach again." >&2
+  exit 1
+else
+  if ! security find-certificate -c "$IDENTITY" >/dev/null 2>&1; then
+    echo "Making the '$IDENTITY' certificate (once)"
+    P12_PW="$(/usr/bin/openssl rand -hex 16)"
+    cat > "$WORK/cert.cnf" <<CNF
 [req]
 distinguished_name = dn
 x509_extensions = ext
@@ -75,19 +99,28 @@ basicConstraints = critical, CA:false
 keyUsage = critical, digitalSignature
 extendedKeyUsage = critical, codeSigning
 CNF
-  /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 7300 -config "$WORK/cert.cnf" \
-    -keyout "$WORK/key.pem" -out "$WORK/cert.pem" 2>/dev/null
-  /usr/bin/openssl pkcs12 -export -inkey "$WORK/key.pem" -in "$WORK/cert.pem" -name "$IDENTITY" \
-    -out "$WORK/signing.p12" -passout "pass:$P12_PW"
-  security import "$WORK/signing.p12" -k "$HOME/Library/Keychains/login.keychain-db" -P "$P12_PW" -T /usr/bin/codesign >/dev/null
-  mkdir -p "$BACKUP_DIR"
-  cp "$WORK/signing.p12" "$BACKUP_DIR/$IDENTITY.p12"
-  security add-generic-password -U -a "$USER" -s "$IDENTITY p12 password" -w "$P12_PW"
-  echo "Backed up to $BACKUP_DIR/$IDENTITY.p12"
+    /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 7300 -config "$WORK/cert.cnf" \
+      -keyout "$WORK/key.pem" -out "$WORK/cert.pem" 2>/dev/null
+    /usr/bin/openssl pkcs12 -export -inkey "$WORK/key.pem" -in "$WORK/cert.pem" -name "$IDENTITY" \
+      -out "$WORK/signing.p12" -passout "pass:$P12_PW"
+    security import "$WORK/signing.p12" -k "$HOME/Library/Keychains/login.keychain-db" -P "$P12_PW" -T /usr/bin/codesign >/dev/null
+    mkdir -p "$BACKUP_DIR"
+    install -m 600 "$WORK/signing.p12" "$BACKUP_DIR/$IDENTITY.p12"
+    security add-generic-password -U -a "$USER" -s "$IDENTITY p12 password" -w "$P12_PW"
+    echo "Backed up to $BACKUP_DIR/$IDENTITY.p12"
+  fi
+  SIGN_ARGS=(--sign "$IDENTITY")
 fi
-codesign --force --sign "$IDENTITY" --identifier "$APP_ID" "$APP"
+codesign --force "${SIGN_ARGS[@]}" --identifier "$APP_ID" "$APP"
 codesign --verify --strict "$APP"
-echo "Built $APP, signed with: $IDENTITY"
+
+# Installer: the app and a link to Applications.
+mkdir -p "$WORK/dmg" dist
+cp -R "$APP" "$WORK/dmg/"
+ln -s /Applications "$WORK/dmg/Applications"
+rm -f dist/Reach.dmg
+hdiutil create -quiet -volname Reach -srcfolder "$WORK/dmg" -fs APFS -format UDZO dist/Reach.dmg
+echo "Built dist/Reach.dmg ($(du -h dist/Reach.dmg | cut -f1 | xargs)), signed with: $IDENTITY"
 
 if (( INSTALL )); then
   pkill -x Reach 2>/dev/null && sleep 1 || true

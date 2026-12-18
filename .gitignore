@@ -4,3 +4,6 @@ build/
 *.p12
 *.pem
 *.key
+dist/
+*.log
+.env*

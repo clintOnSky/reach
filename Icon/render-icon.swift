@@ -1,4 +1,5 @@
-// Draws Reach's icon: a pointer sending out signal waves from its tip, on a deep blue-to-teal tile.
+// Draws Reach's icon: a MacBook with a phone standing at its corner. A touch on the phone sends ripples
+// across the Mac's screen, with no wire between them. White lines and one accent on a dark tile.
 // Usage: swift Icon/render-icon.swift <out.png> <size> [--flat]   (--flat: full-bleed square for web/maskable)
 import AppKit
 
@@ -10,87 +11,95 @@ let flat = args.contains("--flat")
 let cs = CGColorSpace(name: CGColorSpace.sRGB)!
 let ctx = CGContext(data: nil, width: Int(size), height: Int(size), bitsPerComponent: 8, bytesPerRow: 0, space: cs,
                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-let s = size / 1024
-ctx.scaleBy(x: s, y: s)
+ctx.scaleBy(x: size / 1024, y: size / 1024)
 func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> CGColor { CGColor(srgbRed: r, green: g, blue: b, alpha: a) }
+func rounded(_ r: CGRect, _ radius: CGFloat) -> CGPath { CGPath(roundedRect: r, cornerWidth: radius, cornerHeight: radius, transform: nil) }
 
 // macOS icons sit inside an 824-point rounded square with margin; web icons fill the square
 // (and keep the artwork inside the maskable safe zone by drawing it a little smaller).
-let rect = flat ? CGRect(x: 0, y: 0, width: 1024, height: 1024) : CGRect(x: 100, y: 100, width: 824, height: 824)
-let radius: CGFloat = flat ? 0 : 185
-let shape = CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+let tile = flat ? CGRect(x: 0, y: 0, width: 1024, height: 1024) : CGRect(x: 100, y: 100, width: 824, height: 824)
+let tileRadius: CGFloat = flat ? 0 : 185
+let tileShape = rounded(tile, tileRadius)
 
 if !flat {
     ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 30, color: rgb(0.02, 0.04, 0.15, 0.45))
-    ctx.addPath(shape); ctx.setFillColor(rgb(0, 0, 0)); ctx.fillPath()
+    ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 30, color: rgb(0, 0, 0.08, 0.45))
+    ctx.addPath(tileShape); ctx.setFillColor(rgb(0, 0, 0)); ctx.fillPath()
     ctx.restoreGState()
 }
-
 ctx.saveGState()
-ctx.addPath(shape); ctx.clip()
+ctx.addPath(tileShape); ctx.clip()
 
-// Tile: deep indigo in the lower left, through electric blue, to teal in the upper right.
-let bg = CGGradient(colorsSpace: cs, colors: [
-    rgb(0.07, 0.08, 0.30), rgb(0.16, 0.32, 0.92), rgb(0.22, 0.56, 1.00), rgb(0.20, 0.84, 0.86),
-] as CFArray, locations: [0, 0.45, 0.72, 1])!
-ctx.drawLinearGradient(bg, start: CGPoint(x: rect.minX, y: rect.minY), end: CGPoint(x: rect.maxX, y: rect.maxY), options: [])
+// Tile: near-black ink with a little blue, lighter toward the top.
+let bg = CGGradient(colorsSpace: cs, colors: [rgb(0.035, 0.045, 0.10), rgb(0.08, 0.10, 0.20)] as CFArray, locations: [0, 1])!
+ctx.drawLinearGradient(bg, start: CGPoint(x: 512, y: tile.minY), end: CGPoint(x: 512, y: tile.maxY), options: [])
 
-// Artwork placement: the pointer's tip, and the direction the pointer faces (up and to the left).
-let art: CGFloat = flat ? 0.86 : 1
-let tip = CGPoint(x: 512 - 58 * art, y: 512 + 40 * art)
-let facing = CGFloat.pi * 0.81   // ≈146°, the way the tip points
+// Everything below is drawn about the tile's centre, and smaller for the web's maskable safe zone.
+let art: CGFloat = flat ? 0.84 : 1
+ctx.translateBy(x: 512, y: 512); ctx.scaleBy(x: art, y: art); ctx.translateBy(x: -512, y: -512)
 
-// A soft light behind the tip, as if the signal glows.
-let glow = CGGradient(colorsSpace: cs, colors: [rgb(0.70, 0.97, 1, 0.34), rgb(0.5, 0.85, 1, 0)] as CFArray, locations: [0, 1])!
-ctx.drawRadialGradient(glow, startCenter: tip, startRadius: 0, endCenter: tip, endRadius: 320 * art, options: [])
+let white = rgb(0.96, 0.97, 1)
+let line: CGFloat = 30
 
-// Gentle sheen across the top half, like light on glass.
-let sheen = CGGradient(colorsSpace: cs, colors: [rgb(1, 1, 1, 0.16), rgb(1, 1, 1, 0)] as CFArray, locations: [0, 1])!
-ctx.drawLinearGradient(sheen, start: CGPoint(x: 512, y: rect.maxY), end: CGPoint(x: 512, y: rect.midY), options: [])
+// The MacBook: a screen outline and a base, set up and to the left.
+let screen = CGRect(x: 214, y: 420, width: 530, height: 344)
+let screenPath = rounded(screen, 40)
+let base = CGRect(x: 170, y: 352, width: 618, height: 32)
+let basePath = rounded(base, 17)
 
-// Signal waves centred on the tip, opening the way the pointer faces.
-ctx.setLineCap(.round)
-for (i, r) in [CGFloat(125), 200, 275].enumerated() {
-    ctx.setLineWidth(38 * art)
-    ctx.setStrokeColor(rgb(1, 1, 1, [1.0, 0.72, 0.44][i]))
-    let half = CGFloat.pi * 0.22
-    ctx.addArc(center: tip, radius: r * art, startAngle: facing - half, endAngle: facing + half, clockwise: false)
-    ctx.strokePath()
+// The phone, standing in front of the Mac's lower right corner.
+let phone = CGRect(x: 656, y: 246, width: 186, height: 376)
+let phoneRadius: CGFloat = 50
+let phoneLine: CGFloat = 24
+let touch = CGPoint(x: phone.midX, y: phone.midY + 30)
+
+// Ripples from the touch, seen only on the Mac's screen: the phone's touch lands there.
+let accent = CGGradient(colorsSpace: cs, colors: [rgb(0.30, 0.95, 0.90), rgb(0.33, 0.62, 1.0), rgb(0.55, 0.45, 1.0)] as CFArray,
+                        locations: [0, 0.55, 1])!
+ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+ctx.saveGState()
+ctx.addPath(rounded(screen.insetBy(dx: line / 2, dy: line / 2), 40 - line / 2)); ctx.clip()
+for (i, r) in [CGFloat(150), 245, 340, 435].enumerated() {
+    let ring = CGPath(ellipseIn: CGRect(x: touch.x - r, y: touch.y - r, width: r * 2, height: r * 2), transform: nil)
+        .copy(strokingWithWidth: [26, 22, 18, 14][i], lineCap: .round, lineJoin: .round, miterLimit: 10)
+    ctx.saveGState()
+    ctx.addPath(ring); ctx.clip()
+    ctx.setAlpha([1, 0.7, 0.45, 0.24][i])
+    ctx.drawLinearGradient(accent, start: CGPoint(x: screen.maxX, y: screen.minY), end: CGPoint(x: screen.minX, y: screen.maxY), options: [])
+    ctx.restoreGState()
 }
-
-// Pointer arrow, tip at the origin, body running down and to the right.
-let arrow = CGMutablePath()
-let pts: [CGPoint] = [(0, 0), (0, -340), (82, -262), (142, -388), (206, -358), (148, -234), (258, -234)]
-    .map { CGPoint(x: $0.0, y: $0.1) }
-arrow.addLines(between: pts); arrow.closeSubpath()
-var t = CGAffineTransform(translationX: tip.x + 16 * art, y: tip.y - 16 * art)
-    .rotated(by: .pi * 0.17).scaledBy(x: 1.04 * art, y: 1.04 * art)
-let placed = arrow.copy(using: &t)!
-let edge = placed.copy(strokingWithWidth: 16 * art, lineCap: .round, lineJoin: .round, miterLimit: 10)
-
-// Drop shadow, tinted toward the tile's indigo so it reads as depth, not dirt.
-ctx.saveGState()
-ctx.setShadow(offset: CGSize(width: 6, height: -20), blur: 34, color: rgb(0.03, 0.05, 0.25, 0.55))
-ctx.addPath(placed); ctx.addPath(edge); ctx.setFillColor(rgb(0.08, 0.12, 0.36)); ctx.fillPath()
 ctx.restoreGState()
 
-// Thin dark rim, then the white body with a faint top-to-bottom shade.
-ctx.addPath(edge); ctx.setFillColor(rgb(0.08, 0.12, 0.36)); ctx.fillPath()
+// Mac outline and base.
+ctx.setStrokeColor(white); ctx.setLineWidth(line)
+ctx.addPath(screenPath); ctx.strokePath()
+ctx.setFillColor(white); ctx.addPath(basePath); ctx.fillPath()
+
+// Cut a clear gap around the phone out of the Mac, so the phone stands in front.
+ctx.setBlendMode(.clear)
+ctx.addPath(rounded(phone.insetBy(dx: -26, dy: -26), phoneRadius + 26)); ctx.fillPath()
+ctx.setBlendMode(.normal)
+ctx.endTransparencyLayer()
+// The phone: an outline like the Mac's with the pill at the top of its screen, and the touch on its screen,
+// a glowing accent dot.
+ctx.setStrokeColor(white); ctx.setLineWidth(phoneLine)
+ctx.addPath(rounded(phone.insetBy(dx: phoneLine / 2, dy: phoneLine / 2), phoneRadius - phoneLine / 2)); ctx.strokePath()
+ctx.setFillColor(white)
+ctx.addPath(rounded(CGRect(x: phone.midX - 24, y: phone.maxY - phoneLine - 30, width: 48, height: 14), 7)); ctx.fillPath()
+let halo = CGGradient(colorsSpace: cs, colors: [rgb(0.33, 0.70, 1.0, 0.45), rgb(0.33, 0.62, 1.0, 0)] as CFArray, locations: [0, 1])!
+ctx.drawRadialGradient(halo, startCenter: touch, startRadius: 20, endCenter: touch, endRadius: 74, options: [])
 ctx.saveGState()
-ctx.addPath(placed); ctx.clip()
-let body = placed.boundingBox
-let shade = CGGradient(colorsSpace: cs, colors: [rgb(1, 1, 1), rgb(0.86, 0.91, 1)] as CFArray, locations: [0, 1])!
-ctx.drawLinearGradient(shade, start: CGPoint(x: body.minX, y: body.maxY), end: CGPoint(x: body.maxX, y: body.minY), options: [])
+ctx.addEllipse(in: CGRect(x: touch.x - 30, y: touch.y - 30, width: 60, height: 60))
+ctx.clip()
+ctx.drawLinearGradient(accent, start: CGPoint(x: touch.x + 30, y: touch.y - 30), end: CGPoint(x: touch.x - 30, y: touch.y + 30), options: [])
 ctx.restoreGState()
 
+ctx.restoreGState()
 // Fine light edge around the tile, as on macOS app icons.
 if !flat {
-    ctx.addPath(CGPath(roundedRect: rect.insetBy(dx: 2, dy: 2), cornerWidth: radius - 2, cornerHeight: radius - 2, transform: nil))
-    ctx.setStrokeColor(rgb(1, 1, 1, 0.18)); ctx.setLineWidth(4); ctx.strokePath()
+    ctx.addPath(rounded(tile.insetBy(dx: 2, dy: 2), tileRadius - 2))
+    ctx.setStrokeColor(rgb(1, 1, 1, 0.14)); ctx.setLineWidth(4); ctx.strokePath()
 }
-ctx.restoreGState()
 
 let img = ctx.makeImage()!
-let rep = NSBitmapImageRep(cgImage: img)
-try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: out))
+try! NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: out))

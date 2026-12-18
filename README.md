@@ -6,7 +6,17 @@ the Mac; the phone side is a web app it serves, which you add to your home scree
 ## Build
 `./build.sh` builds, signs (with the "Reach Signing" certificate, made on the first build and backed up to
 `~/Documents/Signing Certificates/Reach Signing.p12`) and installs `/Applications/Reach.app`.
-Keep that certificate: macOS ties Reach's Screen Recording and Accessibility permissions to it.
+Keep that certificate: macOS ties Reach's Screen Recording and Accessibility permissions to it, so every
+update signed with it keeps them. It also makes `dist/Reach.dmg`, the installer.
+
+## Releasing an update
+1. Raise the version in `VERSION` and add a `## <version> · <date>` section to `CHANGELOG.md`.
+2. `./build.sh`, then commit and push to `main`.
+3. `scripts/release.sh local` uploads `dist/Reach.dmg` to GitHub Releases (it checks the installer is signed with
+   "Reach Signing" and built from the pushed code). `scripts/release.sh github` has GitHub build it instead, signing
+   with the `REACH_SIGNING_P12` / `REACH_SIGNING_PASSWORD` repository secrets.
+
+To update a Mac: open the dmg and drag Reach onto Applications (replace). Permissions and paired phones stay.
 
 ## First run on the Mac
 Click the phone icon in the menu bar, then **Allow** next to Screen Recording and Accessibility.
@@ -59,5 +69,6 @@ With a phone's token (More › Settings › Shortcuts), any HTTPS client can cal
 ## Files
 - `Sources/Reach` — the Mac app: HTTPS + WebSocket server, screen streaming (H.264, JPEG fallback), input,
   clipboard, apps/menus/windows, lock/unlock, virtual display.
-- `web/` — the phone app. `Icon/render-icon.swift` draws the icons.
+- `web/` — the phone app. `Icon/render-icon.swift` draws the icons (a Mac and a phone; a touch on the phone ripples across the Mac's screen).
+- `scripts/` — release tools; `.github/workflows/release.yml` builds a release on GitHub when started by hand.
 - Settings and pairings: `~/Library/Application Support/Reach`.
