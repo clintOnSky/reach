@@ -37,13 +37,36 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
 
     // MARK: Control
 
+    /// Counts starts and stops. Restarts come from several places at once (connecting, a display or quality change, the
+    /// sound switch). They run one at a time, in order, and one that a newer start or a stop has replaced is skipped:
+    /// overlapping, an older one finishing last brought back its settings or left a capture that nothing stopped.
+    private let generation = Locked(0)
+    private let queueLock = NSLock()
+    private var lastStart: Task<Void, Never>?
+
     func start(display: CGDirectDisplayID, quality: Quality, jpeg: Bool, audio: Bool) async throws {
+        let gen = generation.withLock { $0 += 1; return $0 }
+        queueLock.lock()
+        let previous = lastStart
+        let mine = Task<Void, Error> {
+            await previous?.value
+            guard self.generation.value == gen else { return }
+            try await self.startNow(gen: gen, display: display, quality: quality, jpeg: jpeg, audio: audio)
+        }
+        lastStart = Task { _ = try? await mine.value }
+        queueLock.unlock()
+        try await mine.value
+    }
+
+    private func startNow(gen: Int, display: CGDirectDisplayID, quality: Quality, jpeg: Bool, audio: Bool) async throws {
         await stopAsync()
+        guard generation.value == gen else { return }
         self.displayID = display
         self.quality = quality
         self.jpegMode = jpeg
         self.audioOn = audio
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        guard generation.value == gen else { return }
         guard let scDisplay = content.displays.first(where: { $0.displayID == display }) ?? content.displays.first else {
             throw NSError(domain: "Reach", code: 1, userInfo: [NSLocalizedDescriptionKey: "No display to share"])
         }
@@ -84,12 +107,14 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
         }
         if jpeg { onConfig?(VideoConfig(codec: "jpeg", width: width, height: height, description: nil)) }
         try await s.startCapture()
+        guard generation.value == gen else { try? await s.stopCapture(); return }
         stream = s
         running = true
         log("streaming display \(displayID) at \(width)x\(height) \(jpeg ? "jpeg" : "h264") quality \(quality.rawValue)")
     }
 
     func stop() {
+        generation.withLock { $0 += 1 }
         Task { await stopAsync() }
     }
 

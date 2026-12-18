@@ -12,6 +12,8 @@ final class Locked<T> {
         get { lock.lock(); defer { lock.unlock() }; return v }
         set { lock.lock(); v = newValue; lock.unlock() }
     }
+    /// Reads and changes the value in one step.
+    @discardableResult func withLock<R>(_ f: (inout T) -> R) -> R { lock.lock(); defer { lock.unlock() }; return f(&v) }
 }
 
 /// Runs both web servers, signs phones in, and drives the one live session (screen, sound, cursor, input).
@@ -519,7 +521,8 @@ final class ReachServer: ObservableObject {
     }
 
     private func sendAudio(_ data: Data) {
-        guard let ws = sink.value, ws.pendingBytes < 600_000 else { return }
+        // The last word: with "Play Mac sound on the phone" off, no sound leaves the Mac, whatever is still capturing.
+        guard Settings.shared.allowSound, let ws = sink.value, ws.pendingBytes < 600_000 else { return }
         ws.send(binary: Self.frame(type: 3, key: false, ts: 0, data: data))
     }
 
