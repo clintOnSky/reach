@@ -399,6 +399,14 @@ final class ReachServer: ObservableObject {
         return r
     }
 
+    /// "Let phones control this Mac" changed in the menu.
+    func controlSettingChanged() {
+        guard !Settings.shared.allowControl, let s = micSession else { return }
+        PhoneMic.shared.stop()
+        micSession = nil
+        s.micStopped()
+    }
+
     fileprivate func sessionClosed(_ s: Session) {
         pending.removeValue(forKey: ObjectIdentifier(s))
         if micSession === s { PhoneMic.shared.stop(); micSession = nil }
@@ -717,6 +725,12 @@ final class Session: WebSocketDelegate {
 
     /// Binary from the phone: its microphone. Byte 0 is the type (5), then 16-bit 24 kHz mono samples.
     private let micOn = Locked(false)
+    /// The Mac turned off control: the phone stops being its microphone.
+    func micStopped() {
+        micOn.value = false
+        send(["t": "mic", "on": false, "state": "noControl"])
+    }
+
     func webSocket(_ ws: WebSocket, binary: Data) {
         guard isActive.value, micOn.value, binary.count > 1, binary.first == 5 else { return }
         PhoneMic.shared.push(binary.dropFirst())
@@ -865,6 +879,8 @@ final class Session: WebSocketDelegate {
             }
         case "mic":
             let want = o["on"] as? Bool ?? false
+            // A voice can control the Mac (Voice Control, Siri), so with control off the phone can't be its microphone.
+            if want && !control { micStopped(); break }
             let r = server.setMic(want, for: self)
             micOn.value = want && r == .on
             var reply: [String: Any] = ["t": "mic", "on": micOn.value, "state": want ? r.rawValue : "off"]

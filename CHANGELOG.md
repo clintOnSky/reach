@@ -4,6 +4,13 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.4.1 · 2026-12-18
+
+### Changed
+- **The phone can't be the Mac's microphone while control is off.** A voice can give the Mac commands (Voice
+  Control, Siri), so with *Let phones control this Mac* turned off, the phone's microphone button now says why and
+  stays off. Turning control off while the microphone is on stops it.
+
 ## 1.4.0 · 2026-12-18
 
 ### New

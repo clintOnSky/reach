@@ -102,6 +102,7 @@ export function onMic(m) {
   }
   stopMic();
   if (m.state === 'notInstalled') { app.micInstalled = false; installHelp(); }
+  else if (m.state === 'noControl') toast('Control is turned off on the Mac, so it can\'t use this phone as its microphone.', { error: true, ms: 6000 });
   else if (m.state === 'error') toast('The Mac couldn\'t start Reach Microphone. Try Remove and Install again in Reach\'s menu.', { error: true, ms: 7000 });
 }
 

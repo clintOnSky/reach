@@ -36,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// The user's choices, mirrored for SwiftUI and written straight through to Settings.
 final class Prefs: ObservableObject {
     private let s = Settings.shared
-    @Published var allowControl: Bool { didSet { s.allowControl = allowControl } }
+    @Published var allowControl: Bool { didSet { s.allowControl = allowControl; ReachServer.shared.controlSettingChanged() } }
     @Published var shareClipboard: Bool { didSet { s.shareClipboard = shareClipboard } }
     @Published var allowSound: Bool {
         didSet {
