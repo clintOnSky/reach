@@ -1,9 +1,26 @@
 import Foundation
 import Security
 
+/// Also kept in ~/Library/Logs/Reach.log (Console.app opens it), so a problem can be traced after the fact.
+/// Only what the app is doing goes in: never typed text, the clipboard, passwords or tokens.
+private let logFile = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Reach.log")
+private let logQueue = DispatchQueue(label: "reach.log")
+private let logTime: DateFormatter = { let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd HH:mm:ss"; return f }()
+
 func log(_ items: Any...) {
     let line = items.map { "\($0)" }.joined(separator: " ")
     FileHandle.standardError.write(("[Reach] " + line + "\n").data(using: .utf8)!)
+    let stamped = logTime.string(from: Date()) + "  " + line + "\n"
+    logQueue.async {
+        let fm = FileManager.default
+        // Keep it small: past 1 MB the old log becomes Reach.old.log and a new one starts.
+        if let size = (try? fm.attributesOfItem(atPath: logFile.path))?[.size] as? Int, size > 1_000_000 {
+            let old = logFile.deletingLastPathComponent().appendingPathComponent("Reach.old.log")
+            try? fm.removeItem(at: old); try? fm.moveItem(at: logFile, to: old)
+        }
+        if let h = try? FileHandle(forWritingTo: logFile) { h.seekToEndOfFile(); h.write(Data(stamped.utf8)); try? h.close() }
+        else { try? Data(stamped.utf8).write(to: logFile) }
+    }
 }
 
 enum DisconnectAction: String, CaseIterable, Identifiable {

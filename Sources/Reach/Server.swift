@@ -945,6 +945,7 @@ final class Session: WebSocketDelegate {
                     }
                 }
             default:
+                log("system action \(a)" + (control ? "" : " ignored: control is off") + (Input.trusted ? "" : " (no Accessibility permission)"))
                 if control { MacActions.system(a) }
             }
         case "mic":

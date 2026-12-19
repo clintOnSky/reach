@@ -4,6 +4,10 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.7.8 · 2026-12-19
+
+- Reach keeps a log at ~/Library/Logs/Reach.log (open it in Console), including each gesture's action, so problems can be traced. It records what the app does, never what you type, copy or your passwords.
+
 ## 1.7.7 · 2026-12-19
 
 - Mission Control, App Exposé and Show Desktop now open through macOS's own Mission Control app, so the gestures (and the Mission Control key) work even where the keyboard shortcuts don't.

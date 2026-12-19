@@ -112,7 +112,7 @@ enum MacActions {
     private static func missionControl(_ arg: String?) -> Bool {
         let exe = URL(fileURLWithPath: "/System/Applications/Mission Control.app/Contents/MacOS/Mission Control")
         guard FileManager.default.isExecutableFile(atPath: exe.path) else { return false }
-        do { _ = try Process.run(exe, arguments: arg.map { [$0] } ?? []); return true } catch { log("mission control:", error.localizedDescription); return false }
+        do { _ = try Process.run(exe, arguments: arg.map { [$0] } ?? []); log("opened Mission Control", arg ?? ""); return true } catch { log("mission control:", error.localizedDescription); return false }
     }
 
     /// Apps that go back and forward with ⌘[ and ⌘] (as a trackpad swipe does), where those keys don't edit text.
@@ -126,7 +126,9 @@ enum MacActions {
     /// where they mean nothing, so a text editor never gets an indent.
     private static func navigate(forward: Bool) {
         let input = Input.shared
-        if bracketNavApps.contains(frontApp?.bundleIdentifier ?? "") {
+        let front = frontApp?.bundleIdentifier ?? ""
+        log(forward ? "forward" : "back", "in", front, bracketNavApps.contains(front) ? "with ⌘] / ⌘[" : "with the mouse side button")
+        if bracketNavApps.contains(front) {
             input.key(CGKeyCode(forward ? kVK_ANSI_RightBracket : kVK_ANSI_LeftBracket), mods: ["cmd"])
         } else {
             input.sideButton(forward ? 4 : 3)
