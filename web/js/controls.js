@@ -408,23 +408,55 @@ function gestureAction(n, kind) {
   return kind === 'left' ? 'spaceright' : 'spaceleft';
 }
 
+const GESTURE_NAMES = { mission: 'Mission Control', appwindows: 'App windows', spaceleft: '← Desktop', spaceright: 'Desktop →',
+  back: '← Back', forward: 'Forward →', launchpad: 'Apps', desktop: 'Desktop' };
+
+/// A small label while three or more fingers are down, so it's clear the phone saw the gesture.
+let hintNode = null, hintTimer = 0;
+function gestureHint(text, linger = 0) {
+  if (!hintNode) { hintNode = el('div', { id: 'gestureHint' }); document.body.append(hintNode); }
+  clearTimeout(hintTimer);
+  if (text) { hintNode.textContent = text; hintNode.classList.add('on'); }
+  if (!text || linger) hintTimer = setTimeout(() => hintNode.classList.remove('on'), text ? linger : 0);
+}
+
 /// Three or more fingers, as on a Mac trackpad: swipe up, down or sideways, or pinch four fingers together
-/// or apart. One action per touch, once the fingers have clearly moved.
+/// or apart. One action per touch. Each finger is measured from where it landed, so a finger that slips
+/// off the glass partway, or a thumb that travels further than the fingers in a pinch, doesn't spoil it.
 class MultiFinger {
-  begin(pts) { this.n = pts.length; this.c0 = centroid(pts); this.r0 = radius(pts); this.done = false; }
+  constructor() { this.n = 0; this.done = false; this.starts = new Map(); }
+  /// (Re)start from where the fingers are now: when the third finger lands, and again for each finger after it.
+  begin(pts) {
+    if (this.done) return;
+    this.n = Math.max(this.n, pts.size);
+    this.starts = new Map([...pts].map(([id, p]) => [id, { x: p.x, y: p.y }]));
+    this.c0 = centroid([...this.starts.values()]);
+    gestureHint(this.n + ' fingers');
+  }
   move(pts) {
     if (this.done) return;
-    if (pts.length !== this.n) { this.begin(pts); return; } // another finger landed: start over with all of them
-    const c = centroid(pts), r = radius(pts);
-    const dx = c.x - this.c0.x, dy = c.y - this.c0.y, travel = Math.hypot(dx, dy);
+    let mx = 0, my = 0, rad = 0, k = 0;
+    for (const [id, p] of pts) {
+      const s = this.starts.get(id);
+      if (!s) continue;
+      const dx = p.x - s.x, dy = p.y - s.y;
+      const ux = s.x - this.c0.x, uy = s.y - this.c0.y, l = Math.hypot(ux, uy) || 1;
+      mx += dx; my += dy; rad += (dx * ux + dy * uy) / l; k++;
+    }
+    if (!k) return;
+    mx /= k; my /= k; rad /= k;
+    const travel = Math.hypot(mx, my);
     let kind = null;
-    if (this.n >= 4 && this.r0 > 0 && travel < 40 && (r / this.r0 < 0.7 || r / this.r0 > 1.45)) kind = r < this.r0 ? 'pinchin' : 'spread';
-    else if (travel > 45) kind = Math.abs(dy) > Math.abs(dx) ? (dy < 0 ? 'up' : 'down') : (dx < 0 ? 'left' : 'right');
+    // Pinch: the fingers close in on (or open from) the middle more than the hand as a whole moves.
+    if (this.n >= 4 && Math.abs(rad) > 22 && Math.abs(rad) > travel) kind = rad < 0 ? 'pinchin' : 'spread';
+    else if (travel > 36 && travel > Math.abs(rad)) kind = Math.abs(my) > Math.abs(mx) ? (my < 0 ? 'up' : 'down') : (mx < 0 ? 'left' : 'right');
     if (!kind) return;
     this.done = true;
     const a = gestureAction(this.n, kind);
     if (a) { send({ t: 'sys', a }); haptic('medium'); }
+    gestureHint(a ? GESTURE_NAMES[a] : 'Off on the Mac', 900);
   }
+  end() { if (!this.done) gestureHint(null); }
 }
 
 function pointerAccel(dx, dy, dt) {
@@ -481,7 +513,7 @@ class Trackpad {
     if (this.pts.size >= 3 && this.mode !== 'drag') {
       if (this.mode === 'scroll') send({ t: 'sc', dx: 0, dy: 0, ph: 4, mph: 0 });
       this.mode = 'multi';
-      this.multi.begin([...this.pts.values()]);
+      this.multi.begin(this.pts);
     }
   }
 
@@ -514,7 +546,7 @@ class Trackpad {
       return;
     }
     clearTimeout(this.hold);
-    if (this.mode === 'multi') { if (n >= 3) this.multi.move([...this.pts.values()]); return; }
+    if (this.mode === 'multi') { this.multi.move(this.pts); return; }
     if (n === 2) {
       const pts = [...this.pts.values()];
       const c = centroid(pts), d = spread(pts);
@@ -556,6 +588,7 @@ class Trackpad {
     if (this.pts.size > 0) return;
     clearTimeout(this.hold);
     const dt = performance.now() - this.t0;
+    if (this.mode === 'multi') this.multi.end();
     if (this.mode === 'drag') {
       send({ t: 'btn', b: 0, d: false, n: 1 });
       this.node.classList.remove('dragging');
@@ -621,7 +654,7 @@ class DirectTouch {
     if (this.pts.size >= 3 && this.mode !== 'drag') {
       if (this.mode === 'scroll2') send({ t: 'sc', dx: 0, dy: 0, ph: 4, mph: 0 });
       this.mode = 'multi';
-      this.multi.begin([...this.pts.values()]);
+      this.multi.begin(this.pts);
     }
   }
 
@@ -647,7 +680,7 @@ class DirectTouch {
       }
       return;
     }
-    if (this.mode === 'multi') { if (n >= 3) this.multi.move([...this.pts.values()]); return; }
+    if (this.mode === 'multi') { this.multi.move(this.pts); return; }
     if (n === 2) {
       const pts = [...this.pts.values()];
       const c = centroid(pts), d = spread(pts);
@@ -675,6 +708,7 @@ class DirectTouch {
     if (this.pts.size > 0) return;
     clearTimeout(this.hold);
     const dt = performance.now() - this.t0;
+    if (this.mode === 'multi') { this.multi.end(); return; }
     if (this.mode === 'drag') { send({ t: 'btn', b: 0, d: false, n: 1 }); return; }
     if (this.mode === 'scroll' || this.mode === 'scroll2') {
       send({ t: 'sc', dx: 0, dy: 0, ph: 4, mph: 0 });

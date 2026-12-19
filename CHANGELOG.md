@@ -4,6 +4,11 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.7.6 · 2026-12-19
+
+- Three- and four-finger gestures are much easier to trigger: each finger counts from where it landed, so a finger slipping off the glass partway, fingers landing one after another, or a thumb that travels further than the fingers in a pinch no longer spoils the gesture. Shorter swipes and pinches count.
+- A small label at the top shows how many fingers the phone sees, then what the gesture did ("Mission Control", "Desktop →", "Apps"…), or "Off on the Mac" when that gesture is turned off in the Mac's trackpad settings.
+
 ## 1.7.5 · 2026-12-19
 
 - Three- and four-finger gestures follow the Mac's own trackpad settings, on the trackpad and now also on the screen in either touch mode: swipe up for Mission Control, down for the app's windows (if that's on), sideways to switch desktops, pinch four fingers together for Apps (Launchpad) and spread them apart for the desktop.

@@ -477,3 +477,9 @@ html.tv-boot #bar, html.tv-boot #deck, html.tv-boot #fullCtl, html.tv-boot #remo
 .tv-badge { position: absolute; right: 16px; top: 14px; display: flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; background: rgba(14,16,22,.8); font-size: 12px; color: #c9cfdb; }
 .tv-badge svg { width: 13px; height: 13px; color: #8fb6ff; }
 @media (prefers-reduced-motion: reduce) { #tvui * { transition: none !important; } .tv-round:focus .c, .tv-pill:focus, .tv-app:focus .ic { transform: none; } }
+
+/* Three- and four-finger gestures: what the phone saw. */
+#gestureHint { position: fixed; left: 50%; top: calc(var(--safe-t) + 64px); transform: translate(-50%, -6px); z-index: 60;
+  padding: 7px 14px; border-radius: 999px; background: rgba(20, 22, 28, .88); color: #fff; font-size: 14px; font-weight: 600;
+  pointer-events: none; opacity: 0; transition: opacity .15s, transform .15s; white-space: nowrap; }
+#gestureHint.on { opacity: 1; transform: translate(-50%, 0); }
