@@ -165,13 +165,18 @@ function showApps() {
   send({ t: 'apps' });
 }
 
+/// The Mac's apps and the icons fetched so far, for TV mode's apps row.
+export const appsData = () => ({ list: appList, icons: iconCache });
+
 export function onApps(msg) {
   appList = msg.list || [];
+  emit('apps');
   if (current === 'apps') showApps.render?.();
 }
 
 export function onIcons(msg) {
   for (const [p, b64] of Object.entries(msg.map || {})) iconCache.set(p, b64);
+  emit('icons');
   if (current !== 'apps') return;
   body.querySelectorAll('.app').forEach((b) => {
     const p = b.dataset.path;
@@ -575,7 +580,7 @@ function showSettings() {
       seg([['left', 'Left'], ['right', 'Right']], prefs.controlsSide, (v) => { prefs.controlsSide = v; savePrefs(); emit('side'); })));
 
   body.append(el('div', { class: 'section' }, 'TV'),
-    toggle('TV mode', 'tv', 'Only the Mac\'s screen, for a TV or spare tablet used as a monitor. Press OK on the TV remote for play, pause, volume and displays.',
+    toggle('TV mode', 'tv', 'Only the Mac\'s screen, for a TV or spare tablet used as a monitor. Press OK on the TV remote for controls: play, volume, apps, the pointer, displays and a sleep timer.',
       (v) => { closeSheet(); setTV(v); }));
 
   body.append(el('div', { class: 'section' }, 'Toolbar'),

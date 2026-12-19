@@ -450,6 +450,34 @@ final class ReachServer: ObservableObject {
         active?.kick(reason: "Disconnected from the Mac")
     }
 
+    // MARK: Sleep timer
+    // Set from the TV. It runs here, not on the TV, so it still goes off when the TV turns itself off first.
+
+    private var sleepWork: DispatchWorkItem?
+    private var sleepAt: Date?
+
+    /// Puts the Mac to sleep after `minutes`; 0 turns the timer off.
+    fileprivate func setSleepTimer(minutes: Int) {
+        sleepWork?.cancel()
+        sleepWork = nil
+        sleepAt = nil
+        guard minutes > 0 else { log("Sleep timer off"); return }
+        let m = min(minutes, 24 * 60)
+        let work = DispatchWorkItem { [weak self] in
+            self?.sleepWork = nil
+            self?.sleepAt = nil
+            log("Sleep timer: going to sleep")
+            MacActions.sleep()
+        }
+        sleepWork = work
+        sleepAt = Date().addingTimeInterval(TimeInterval(m * 60))
+        DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(m * 60), execute: work)
+        log("Sleep timer: \(m) min")
+    }
+
+    /// Seconds until the sleep timer goes off, or 0 when it's off.
+    fileprivate var sleepSecondsLeft: Int { sleepAt.map { max(0, Int($0.timeIntervalSinceNow.rounded())) } ?? 0 }
+
     fileprivate func startStream(for s: Session) {
         let display = s.displayID
         Input.shared.queue.async { Input.shared.bounds = CGDisplayBounds(display) }
@@ -736,7 +764,7 @@ final class Session: WebSocketDelegate {
             "clipboard": s.shareClipboard, "sound": s.allowSound, "password": MacPassword.isSaved,
             "natural": UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") as? Bool ?? true,
             "layout": KeyLayout.shared.layoutName, "locked": MacActions.isLocked,
-            "micInstalled": PhoneMic.shared.deviceVisible,
+            "micInstalled": PhoneMic.shared.deviceVisible, "sleepIn": server?.sleepSecondsLeft ?? 0,
         ].merging(Self.frontInfo(MacActions.frontApp) ?? [:]) { $1 })
         lastLocked = MacActions.isLocked
     }
@@ -990,6 +1018,9 @@ final class Session: WebSocketDelegate {
                     self.toast(msg)
                 }
             }
+        case "sleeptimer":
+            server.setSleepTimer(minutes: int(o["min"]))
+            send(["t": "sleeptimer", "in": server.sleepSecondsLeft])
         case "takeover":
             break
         default:

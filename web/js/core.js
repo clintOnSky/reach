@@ -34,6 +34,9 @@ const DEFAULTS = {
   controlsSide: 'right',   // landscape: which side the controls column sits on
   remote: false,           // remote only: no screen or sound from the Mac, so protected video keeps playing there
   tv: null,                // TV mode: only the Mac's screen, worked with a TV remote. null until first decided (TVs turn it on)
+  tvPicture: 'fit',        // TV mode: 'fit', 'zoom' or 'stretch'
+  tvExtra: false,          // TV mode: the TV was last an extra display, so it becomes one again
+  tvPins: [],              // TV mode: apps pinned to the front of the apps row (paths)
 };
 
 export const prefs = (() => {
@@ -170,6 +173,9 @@ const P = {
   playPause: '<path d="M3.5 6l8 6-8 6z"/><path d="M15.5 6v12M20 6v12"/>',
   back: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 3.5v4h4"/><path d="M12.5 9.5L10 12l2.5 2.5M16 9.5L13.5 12l2.5 2.5"/>',
   fwd: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 3.5v4h-4"/><path d="M11.5 9.5L14 12l-2.5 2.5M8 9.5l2.5 2.5L8 14.5"/>',
+  pointer: '<path d="M5 3l14 7.5-6.2 1.6L10 18.5z"/>',
+  timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>',
+  stretch: '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>',
   forceQuit: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
 };
 

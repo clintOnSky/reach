@@ -4,6 +4,17 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.7.0 · 2026-12-19
+
+TV mode's controls, redone. Nothing to reinstall on the TV: it picks this up from the Mac.
+- OK on the remote brings up a bar along the bottom, over the picture, instead of a panel covering the whole screen. It hides itself after a few seconds.
+- Pointer: the remote's arrows move the Mac's pointer, faster the longer you hold them. OK clicks, holding OK right-clicks.
+- Apps: open the Mac's apps from the TV. Hold OK on one to pin it to the front.
+- Picture: Fit, Zoom to fill, or the new Stretch to fill, which covers the black bars by widening the picture slightly. The TV remembers the choice.
+- Remote mode works on the TV now. It was showing the phone's layout; now the bar stays up as a remote while the Mac plays protected video like Netflix. An extra display is put away while it's on, and comes back after.
+- Sleep timer: the Mac goes to sleep after 15 minutes to 1½ hours. The Mac keeps the time, so it still sleeps if the TV turns itself off first.
+- The TV remembers when it was an extra display, and becomes one again when it reconnects, instead of going back to mirroring.
+
 ## 1.6.0 · 2026-12-18
 
 - Reach TV, an app for Android TV and Google TV (ReachTV.apk, below). It shows your Mac on the TV with no browser and no certificate to install, which most TVs can't do anyway. It finds the Macs running Reach on your Wi-Fi, works over Tailscale when you type the Mac's Tailscale address, and opens straight to your Mac after the first time. The remote's play/pause and skip buttons go to the Mac. Install it with the Downloader app: see "Android TV as a monitor" in the README.

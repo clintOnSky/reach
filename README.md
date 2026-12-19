@@ -98,12 +98,23 @@ in More › Settings › TV.
    TVs have no certificate setting at all; on those, use the Reach TV app.
 3. Open Reach and enter the 6-digit code from the Mac's menu bar with the remote.
 
-On the remote: **OK** opens big buttons for play/pause, back and forward, previous and next, the Mac's volume,
-Space, Esc, full screen, which display to show (or *Add extra display* to extend onto the TV instead of mirroring),
-and the Mac's sound on the TV. The arrows move between them; Back closes them. With the buttons closed, the remote's
-own play/pause, skip and fast-forward/rewind keys go to the Mac where the TV hands them to the browser, and ← → ↑ ↓
-are the Mac's arrow keys (in most video players: skip and volume). Netflix, the Apple TV app and other protected
-video go black on any captured screen, so watch those in the TV's own apps.
+On the remote: **OK** brings up a bar of controls along the bottom, over the picture: play/pause, rewind and forward,
+previous and next, the Mac's volume, Space, Esc and full screen. The arrows move between them and Back hides the bar
+(it also hides itself after a few seconds). From the bar:
+- **Pointer**: the arrows move the Mac's pointer (hold to go faster), OK clicks, holding OK right-clicks, Back ends it.
+- **Apps**: a row of the Mac's apps; OK opens one, holding OK pins it to the front of the row.
+- **Screen**: which of the Mac's displays to show, or *Extra display for this TV* to extend onto the TV instead of
+  mirroring. The TV remembers the choice and asks for the extra display again each time it connects.
+- **Fit / Zoom / Stretch**: how the Mac's screen fills the TV. Fit leaves black bars; Zoom fills it and crops a little
+  off the top and bottom; Stretch fills it by widening the picture slightly. Remembered too.
+- **Sound on TV**: the Mac's sound plays on the TV.
+- **Remote**: the TV stops showing the Mac's screen, so Netflix, the Apple TV app and other protected video (which go
+  black on any captured screen) play normally on the Mac, and the bar stays up as a remote. *Show the screen* goes back.
+- **Sleep timer**: the Mac goes to sleep after 15 minutes to 1½ hours. The Mac keeps the time, so it still sleeps if the
+  TV is turned off first.
+
+With the bar hidden, the remote's own play/pause, skip and fast-forward/rewind keys go to the Mac, and ← → ↑ ↓ are the
+Mac's arrow keys (in most video players: skip and volume).
 
 ## Away from home (Tailscale)
 With [Tailscale](https://tailscale.com) signed in on the Mac and the phone (same account), Reach works from any network.

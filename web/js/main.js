@@ -5,7 +5,7 @@ import { initControls, setPanel, setFront } from './controls.js';
 import { initSheets, initFiles, onApps, onIcons, onMenus, onClip, onShot, toggleSound, closeSheet } from './sheets.js';
 import { pushAudio, startAudio, audioRunning } from './audio.js';
 import { initMic, onMic, micWelcome, micDisconnected } from './mic.js';
-import { initTV, tvOn, tvWelcome } from './tv.js';
+import { initTV, tvOn, tvWelcome, tvDisconnected, onSleepTimer } from './tv.js';
 
 const overlay = $('#overlay');
 let retry = 0;
@@ -80,7 +80,7 @@ function connect() {
     retry = 0;
     lastPong = performance.now();
     send({ t: 'hello', token: token.get(), name: deviceName(), h264: view.canDecodeH264(), quality: prefs.quality,
-      audio: prefs.sound && audioRunning(), display: prefs.display || 0, remote: !!prefs.remote && !tvOn(), takeover: false });
+      audio: prefs.sound && audioRunning(), display: prefs.display || 0, remote: !!prefs.remote, takeover: false });
   };
   ws.onmessage = (e) => (typeof e.data === 'string' ? onText(e.data) : onBinary(e.data));
   ws.onclose = () => {
@@ -88,6 +88,7 @@ function connect() {
     app.ws = null;
     app.live = false;
     micDisconnected();
+    tvDisconnected();
     setDot('off');
     view.resetVideo();
     if (stopped) return;
@@ -125,6 +126,7 @@ function onText(text) {
     case 'apps': onApps(m); break;
     case 'icons': onIcons(m); break;
     case 'menus': onMenus(m); break;
+    case 'sleeptimer': onSleepTimer(m); break;
     case 'toast': toast(m.msg); break;
     case 'error': toast(m.msg, { error: true, ms: 6000 }); break;
     case 'busy':
@@ -161,7 +163,7 @@ function welcome(m) {
   setDot('ok');
   setLocked(m.locked);
   view.layout();
-  tvWelcome();
+  tvWelcome(m);
   if (!m.controlAllowed) toast('Control is turned off on the Mac. You can watch, but not click or type.', { ms: 5000 });
   else if (!m.accessibility) toast('Reach needs Accessibility permission on the Mac to click and type. Allow it in Reach\'s menu.', { error: true, ms: 7000 });
   keepAwake();
@@ -257,6 +259,8 @@ function initRemote() {
     send({ t: 'remote', on: prefs.remote });
     toast(prefs.remote ? 'Remote on' : 'Showing the Mac\'s screen');
   });
+  // TV mode turns remote mode on and off from its own controls.
+  on('remote', apply);
   apply();
 }
 

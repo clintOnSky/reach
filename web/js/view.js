@@ -117,6 +117,8 @@ export function layout() {
   const scale = Math.min(sw / aw, sh / ah);
   fit.w = Math.round(aw * scale); fit.h = Math.round(ah * scale);
   fit.x = Math.round((sw - fit.w) / 2); fit.y = Math.round((sh - fit.h) / 2);
+  // Stretched (TV mode): the Mac's screen fills the whole stage, a little wider or taller than it really is.
+  if (stretchOn) { fit.w = sw; fit.h = sh; fit.x = 0; fit.y = 0; }
   surface.style.width = fit.w + 'px';
   surface.style.height = fit.h + 'px';
   // Filling only makes sense in landscape; upright, the screen is fitted again until the phone turns back.
@@ -135,6 +137,15 @@ function cover() {
 }
 /// Fills the phone screen with the Mac's (no black bars; the edges are cropped), or fits it again.
 export function setFill(on) { if (on) { fillOn = true; cover(); } else resetZoom(); }
+
+let stretchOn = false;
+/// TV mode's picture: 'fit' (black bars), 'zoom' (fills, cropping the edges) or 'stretch' (fills, out of shape a little).
+export function setPicture(mode) {
+  stretchOn = mode === 'stretch';
+  fillOn = false; zoom.s = 1; zoom.tx = 0; zoom.ty = 0;
+  layout();
+  if (mode === 'zoom') setFill(true);
+}
 export const filling = () => fillOn;
 
 function apply() {
