@@ -292,8 +292,8 @@ function showMore() {
   body.append(vrow);
   body.append(el('div', { class: 'setting' }, el('div', { class: 't' }, 'Phone display size'),
     seg([['1.25', 'Larger'], ['1.5', 'Medium'], ['2', 'More space']], String(prefs.vdispScale), (v) => { prefs.vdispScale = parseFloat(v); savePrefs(); })));
-  body.append(el('div', { class: 'setting' }, el('div', { class: 't' }, 'Picture quality', el('small', {}, 'Auto gets softer on a slow network instead of stuttering; Low uses less data')),
-    seg([['low', 'Low'], ['auto', 'Auto'], ['high', 'Sharp']], prefs.quality, (v) => { prefs.quality = v; savePrefs(); send({ t: 'quality', q: v }); })));
+  body.append(el('div', { class: 'setting' }, el('div', { class: 't' }, 'Picture quality', el('small', {}, 'Auto follows the network: softer on slow Wi-Fi instead of stuttering, sharper on good Wi-Fi. Normal stays the same')),
+    seg([['auto', 'Auto'], ['low', 'Low'], ['normal', 'Normal'], ['high', 'Sharp']], prefs.quality, (v) => { prefs.quality = v; savePrefs(); send({ t: 'quality', q: v }); })));
 
   body.append(el('div', { class: 'section' }, 'Share'),
     el('div', { class: 'tiles' },

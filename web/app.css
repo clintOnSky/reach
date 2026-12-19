@@ -266,12 +266,14 @@ svg { display: block; }
 .tile.on { background: var(--accent); color: #fff; }
 .tile svg { width: 24px; height: 24px; }
 .seg { display: flex; background: var(--raised); border-radius: 10px; padding: 3px; gap: 3px; }
-.seg button { flex: 1; height: 32px; border-radius: 8px; font-size: 13px; color: var(--dim); }
+.seg button { flex: 1 0 auto; height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; color: var(--dim); white-space: nowrap; }
 .seg button.on { background: var(--key-hi); color: var(--text); }
-.setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+.setting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
 .setting .t small { display: block; color: var(--dim); font-size: 12px; }
 .setting input[type=range] { width: 130px; accent-color: var(--accent); }
-.setting .seg { flex: none; width: 150px; }
+/* A choice that doesn't fit beside its title moves under it, rather than squeezing its labels. */
+.setting .t { flex: 1 1 150px; }
+.setting .seg { flex: none; margin-left: auto; }
 .switch { appearance: none; -webkit-appearance: none; width: 46px; height: 28px; border-radius: 14px; background: var(--key-hi); position: relative; flex: none; transition: background .15s; margin: 0; }
 .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; }
 .switch:checked { background: var(--good); }

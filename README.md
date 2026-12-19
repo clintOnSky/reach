@@ -116,7 +116,7 @@ previous and next, the Mac's volume, Space, Esc and full screen. The arrows move
 - **Sound on TV**: the Mac's sound plays on the TV.
 - **Remote**: the TV stops showing the Mac's screen, so Netflix, the Apple TV app and other protected video (which go
   black on any captured screen) play normally on the Mac, and the bar stays up as a remote. *Show the screen* goes back.
-- **Fit / Zoom / Stretch** also holds **Quality**: Auto (the default), Low or Sharp, as on the phone.
+- **Fit / Zoom / Stretch** also holds **Quality**: Auto (the default), Low, Normal or Sharp, as on the phone.
 - **Sleep timer**: the Mac goes to sleep after 15 minutes to 1½ hours. The Mac keeps the time, so it still sleeps if the
   TV is turned off first.
 
@@ -136,7 +136,7 @@ If the network changes (Tailscale connects, Wi‑Fi switches), Reach restarts it
 ## Using it
 - **Landscape:** the Mac screen fills one side and the controls sit on the other. The ⇄ button in the top bar swaps sides; the choice is also in More › Settings › Landscape.
 - **Hide the browser's bars (the window-with-arrow button):** takes away the browser's address bar and the phone's status bar but keeps every Reach control, for more room. Tap it again, or use Android's back gesture, to bring them back. iPhone browsers can't do this for a page: add Reach to the Home Screen and open it from there, where it has no browser bars at all (the button hides itself there).
-- **Picture quality (More › Settings):** Auto, the default, follows the network: on slow Wi-Fi the picture gets softer instead of stuttering, and sharper again when the network recovers. Low always uses less data; Sharp is for good Wi-Fi. The same setting is under Fit / Zoom / Stretch on a TV.
+- **Picture quality (More › Settings):** Auto, the default, follows the network: on slow Wi-Fi the picture gets softer instead of stuttering, and sharper again when the network recovers. Low always uses less data; Normal stays the same whatever the network; Sharp is for good Wi-Fi. The same setting is under Fit / Zoom / Stretch on a TV.
 - **Full screen (⛶):** hides Reach's controls and the browser's bars so only the Mac's screen shows; the screen stays awake. The buttons fade after 3 s and come back on any touch (touches still reach the Mac). In landscape, the fill button removes black bars by cropping the edges. Leave with the button or Android's back gesture. On iPhone, use the home-screen copy to hide Safari's bars.
 - **Phone as the Mac's microphone (🎤 in the top bar):** for calls on the Mac while you're away from it. Your voice
   goes from the phone to **Reach Microphone**, a microphone Reach adds to the Mac. Set it up once: in Reach's menu,

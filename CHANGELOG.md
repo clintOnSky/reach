@@ -4,6 +4,11 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.7.2 · 2026-12-19
+
+- Normal picture quality is back, next to Auto: Auto, Low, Normal and Sharp, on the phone and the TV. Normal is the steady quality from before 1.7.1; Auto still follows the network and stays the default.
+- The choice buttons in the phone's More sheet (picture quality, display size) have room on both sides of their labels, and move under their title when the screen is too narrow for them.
+
 ## 1.7.1 · 2026-12-19
 
 - Picture quality on the TV: Auto, Low or Sharp, under Fit / Zoom / Stretch in the bar. It was only on the phone.

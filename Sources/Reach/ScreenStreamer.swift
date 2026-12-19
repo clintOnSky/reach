@@ -8,7 +8,7 @@ import VideoToolbox
 /// encoded frames and the Mac's sound to `sink`. Frames only come when the screen changes; a still screen
 /// gets one sharper keyframe a moment later.
 final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
-    enum Quality: String { case low, auto, high }
+    enum Quality: String { case low, normal, auto, high }  // normal: a steady 7 Mbps; auto: follows the network
 
     struct VideoConfig { let codec: String; let width: Int; let height: Int; let description: Data? }
 
@@ -209,7 +209,7 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
                                             imageBufferAttributes: nil, compressedDataAllocator: nil,
                                             outputCallback: nil, refcon: nil, compressionSessionOut: &s)
         guard st == noErr, let s else { onError?("The video encoder couldn't start (\(st))"); return }
-        let bitrate: Int = quality == .high ? 14_000_000 : quality == .low ? 2_500_000 : autoRate
+        let bitrate: Int = quality == .high ? 14_000_000 : quality == .low ? 2_500_000 : quality == .normal ? 7_000_000 : autoRate
         VTSessionSetProperty(s, key: kVTCompressionPropertyKey_RealTime, value: kCFBooleanTrue)
         VTSessionSetProperty(s, key: kVTCompressionPropertyKey_ProfileLevel, value: kVTProfileLevel_H264_High_AutoLevel)
         VTSessionSetProperty(s, key: kVTCompressionPropertyKey_AllowFrameReordering, value: kCFBooleanFalse)

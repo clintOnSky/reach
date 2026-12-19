@@ -421,7 +421,7 @@ function openPop(kind, anchor) {
     }
     // How sharp the Mac sends its screen: the same setting as the phone's Settings › Picture quality.
     box.append(head('Quality'));
-    for (const [q, label, sub] of [['auto', 'Auto', 'follows the network'], ['low', 'Low', 'less data, for slow Wi-Fi'], ['high', 'Sharp', 'needs good Wi-Fi']]) {
+    for (const [q, label, sub] of [['auto', 'Auto', 'follows the network'], ['low', 'Low', 'less data, for slow Wi-Fi'], ['normal', 'Normal', 'steady, for most Wi-Fi'], ['high', 'Sharp', 'needs good Wi-Fi']]) {
       box.append(item('', label, () => {
         prefs.quality = q; savePrefs(); send({ t: 'quality', q }); closePop();
         toast(`Quality: ${label}`);
