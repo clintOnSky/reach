@@ -779,6 +779,7 @@ final class Session: WebSocketDelegate {
             "control": s.allowControl && Input.trusted, "controlAllowed": s.allowControl, "accessibility": Input.trusted,
             "clipboard": s.shareClipboard, "sound": s.allowSound, "password": MacPassword.isSaved,
             "natural": UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") as? Bool ?? true,
+            "gestures": MacActions.trackpadGestures(),
             "layout": KeyLayout.shared.layoutName, "locked": MacActions.isLocked,
             "micInstalled": PhoneMic.shared.deviceVisible, "sleepIn": server?.sleepSecondsLeft ?? 0,
             // Lets a page left open across an update notice that the Mac now serves a newer one, and reload.

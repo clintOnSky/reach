@@ -93,6 +93,16 @@ final class Input {
         post(e)
     }
 
+    /// A mouse's side button: 3 is back, 4 is forward.
+    func sideButton(_ n: Int64) {
+        for type in [CGEventType.otherMouseDown, .otherMouseUp] {
+            guard let e = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: pointer, mouseButton: .center) else { continue }
+            e.setIntegerValueField(.mouseEventButtonNumber, value: n)
+            e.flags = heldFlags
+            post(e)
+        }
+    }
+
     func click(_ b: Int, clicks: Int) {
         button(b, down: true, clicks: clicks)
         button(b, down: false, clicks: clicks)

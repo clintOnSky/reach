@@ -97,11 +97,54 @@ enum MacActions {
             case "spotlight": input.key(CGKeyCode(kVK_Space), mods: ["cmd"])
             case "desktop": input.key(CGKeyCode(kVK_F11), mods: ["fn"])
             case "forcequit": input.key(CGKeyCode(kVK_Escape), mods: ["opt", "cmd"])
+            case "back", "forward": navigate(forward: name == "forward")
             case "launchpad": DispatchQueue.main.async { _ = open(bundleID: "com.apple.apps.launcher") ?? open(bundleID: "com.apple.launchpad.launcher") }
             case "release": input.releaseAllKeys()
             default: break
             }
         }
+    }
+
+    /// Apps that go back and forward with ⌘[ and ⌘] (as a trackpad swipe does), where those keys don't edit text.
+    private static let bracketNavApps: Set<String> = [
+        "com.apple.Safari", "com.apple.SafariTechnologyPreview", "com.apple.finder", "com.apple.systempreferences",
+        "com.apple.AppStore", "com.apple.Music", "com.apple.TV", "com.apple.podcasts", "com.apple.iBooksX", "com.apple.helpviewer",
+    ]
+
+    /// Back or forward, like swiping between pages on the trackpad. Apple's apps take ⌘[ / ⌘]; other apps
+    /// (Chrome, Brave, Firefox, Edge, Arc, VS Code…) take a mouse's back and forward buttons, which do nothing
+    /// where they mean nothing, so a text editor never gets an indent.
+    private static func navigate(forward: Bool) {
+        let input = Input.shared
+        if bracketNavApps.contains(frontApp?.bundleIdentifier ?? "") {
+            input.key(CGKeyCode(forward ? kVK_ANSI_RightBracket : kVK_ANSI_LeftBracket), mods: ["cmd"])
+        } else {
+            input.sideButton(forward ? 4 : 3)
+        }
+    }
+
+    /// What the Mac's trackpad gestures do, from System Settings › Trackpad, so the phone's three- and
+    /// four-finger gestures do the same things. Missing keys mean macOS's defaults.
+    static func trackpadGestures() -> [String: Any] {
+        func pad(_ k: String) -> Int? {
+            for d in ["com.apple.AppleMultitouchTrackpad", "com.apple.driver.AppleBluetoothMultitouch.trackpad"] {
+                if let n = CFPreferencesCopyAppValue(k as CFString, d as CFString) as? Int { return n }
+            }
+            return nil
+        }
+        func dock(_ k: String, _ dflt: Bool) -> Bool { (CFPreferencesCopyAppValue(k as CFString, "com.apple.dock" as CFString) as? Bool) ?? dflt }
+        let h3 = pad("TrackpadThreeFingerHorizSwipeGesture") ?? 0, h4 = pad("TrackpadFourFingerHorizSwipeGesture") ?? 2
+        let v3 = pad("TrackpadThreeFingerVertSwipeGesture") ?? 2, v4 = pad("TrackpadFourFingerVertSwipeGesture") ?? 2
+        let pinch = (pad("TrackpadFourFingerPinchGesture") ?? 2) == 2 || (pad("TrackpadFiveFingerPinchGesture") ?? 2) == 2
+        return [
+            "h3": h3 == 1 ? "pages" : h3 == 2 ? "spaces" : "off",
+            "h4": h4 == 2 ? "spaces" : "off",
+            "v3": v3 == 2, "v4": v4 == 2,
+            "mission": dock("showMissionControlGestureEnabled", true),
+            "expose": dock("showAppExposeGestureEnabled", false),
+            "launchpad": pinch && dock("showLaunchpadGestureEnabled", true),
+            "desktop": pinch && dock("showDesktopGestureEnabled", true),
+        ]
     }
 
     @discardableResult

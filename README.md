@@ -152,6 +152,13 @@ If the network changes (Tailscale connects, Wi‑Fi switches), Reach restarts it
   full screen (⌃⌘F) and Space. The trackpad and keys still work. Use it for the Apple TV app, Netflix/Disney+ in
   Safari and other protected video: macOS blacks that video out while anything captures the screen, Reach included.
   Tap the button again to see the screen. The phone remembers the choice.
+- **Three- and four-finger gestures:** on the trackpad, and on the screen in either touch mode, three or four fingers
+  do what they do on the Mac's own trackpad, as set in System Settings › Trackpad: swipe up for Mission Control,
+  down for the app's windows (if that's on), pinch four fingers together for Apps (Launchpad) and spread them apart
+  for the desktop. Three fingers left or right go back and forward or switch desktops, as on the Mac; change it in
+  Settings › Trackpad. Four fingers always switch desktops. Back and forward use ⌘[ and ⌘] in Safari, Finder and
+  Apple's other apps, and the mouse back and forward buttons elsewhere (Chrome, Brave, Firefox, Edge, VS Code…).
+  On an iPad, four and five fingers belong to iPadOS, so use three.
 - **Key row:** swipe it sideways to scroll; a key only fires if your finger didn't move. Hold a key to keep it down or to repeat it.
 - **Screenshot (More → Windows, or a key you add to the key row):** Reach takes a picture of the screen you're
   viewing and sends it to the phone. Save, share or copy it there, or copy it on the Mac or save it to the Mac's

@@ -24,6 +24,7 @@ const DEFAULTS = {
   quality: 'auto',
   sound: false,
   followPointer: true,
+  swipe3: '',              // three fingers sideways: '' as the Mac's trackpad, 'pages' back/forward, 'spaces' desktops
   panel: 'trackpad',
   vdispScale: 1.5,
   toolbar: ['esc', 'tab', 'cmd', 'opt', 'ctrl', 'shift', 'left', 'up', 'down', 'right', 'copy', 'paste', 'undo', 'return'],

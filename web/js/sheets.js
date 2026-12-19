@@ -1,6 +1,6 @@
 // Bottom sheets: Apps, Commands, More (power, windows, displays, clipboard, files, settings), history, toolbar.
 import { app, prefs, savePrefs, send, haptic, toast, $, el, icon, token, emit, on } from './core.js';
-import { ITEMS, renderToolbar, resendHistory, sendCombo, prettyCombo } from './controls.js';
+import { ITEMS, renderToolbar, resendHistory, sendCombo, prettyCombo, swipe3 } from './controls.js';
 import { startAudio } from './audio.js';
 import { setTV } from './tv.js';
 
@@ -556,7 +556,7 @@ function showSettings() {
   body.append(el('div', { class: 'section' }, 'Touching the screen'),
     seg([['direct', 'Tap where you touch'], ['pointer', 'Use as trackpad']], prefs.mode, (v) => { prefs.mode = v; savePrefs(); }),
     el('p', { class: 'note' }, prefs.mode === 'direct'
-      ? 'Tap to click, drag to scroll, hold then drag to move things, two fingers to zoom or right-click.'
+      ? 'Tap to click, drag to scroll, hold then drag to move things, two fingers to zoom or right-click. Three and four fingers work as on the Mac\'s trackpad.'
       : 'The screen moves the pointer like a trackpad. Pinch to zoom.'));
 
   const slider = (label, key, min, max, step) => {
@@ -573,7 +573,11 @@ function showSettings() {
     toggle('Natural scrolling', 'natural', 'Content follows your fingers', () => { prefs.naturalChosen = true; savePrefs(); }),
     toggle('Follow the pointer when zoomed', 'followPointer'),
     toggle('Haptics', 'haptics'),
-    el('p', { class: 'note' }, 'Tap to click · two-finger tap to right-click · two fingers to scroll · hold to drag, or tap then touch again and drag · three fingers up for Mission Control, sideways to switch desktops.'));
+    el('div', { class: 'setting' }, el('div', { class: 't' }, 'Three fingers left or right', el('small', {}, 'Four fingers switch desktops either way')),
+      seg([['pages', 'Back and forward'], ['spaces', 'Switch desktops']], swipe3(), (v) => { prefs.swipe3 = v; savePrefs(); })),
+    el('p', { class: 'note' }, 'Tap to click · two-finger tap to right-click · two fingers to scroll · hold to drag, or tap then touch again and drag. '
+      + 'Three or four fingers do what they do on the Mac\'s trackpad: up for Mission Control' + (app.gestures?.expose ? ', down for the app\'s windows' : '')
+      + (app.gestures?.launchpad === false ? '' : ', pinch four together for Apps') + (app.gestures?.desktop === false ? '' : ', spread four apart for the desktop') + '. Works on the screen too, in either mode.'));
 
   body.append(el('div', { class: 'section' }, 'Landscape'),
     el('div', { class: 'setting' }, el('div', { class: 't' }, 'Controls side', el('small', {}, 'The Mac\'s screen takes the other side')),

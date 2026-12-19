@@ -4,6 +4,11 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.7.5 · 2026-12-19
+
+- Three- and four-finger gestures follow the Mac's own trackpad settings, on the trackpad and now also on the screen in either touch mode: swipe up for Mission Control, down for the app's windows (if that's on), sideways to switch desktops, pinch four fingers together for Apps (Launchpad) and spread them apart for the desktop.
+- Three fingers left or right can go back and forward instead (Settings › Trackpad), as with "Swipe between pages" on a Mac; four fingers then switch desktops. Back and forward use ⌘[ / ⌘] in Safari, Finder and Apple's other apps, and the mouse back and forward buttons in other apps, so a text editor never gets an indent instead.
+
 ## 1.7.4 · 2026-12-19
 
 - The Type box has two buttons instead of a "Press Return" checkbox: **Send** types the text and presses Return, so a message goes out in one tap; **Type** only types it, for a document or a search box. With the box empty, Send just presses Return. The phone keyboard's Return key works like Send.
