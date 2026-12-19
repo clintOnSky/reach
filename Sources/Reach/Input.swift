@@ -154,6 +154,24 @@ final class Input {
         "fn": (CGKeyCode(kVK_Function), .maskSecondaryFn),
     ]
 
+    /// A shortcut pressed the way a keyboard presses it: each modifier key goes down, then the key, then the
+    /// modifiers come back up. macOS's own shortcuts (Mission Control, desktops) can ignore a key that only
+    /// carries the modifier flags.
+    func chord(_ code: CGKeyCode, mods: [String]) {
+        var f = heldFlags
+        let keys = mods.compactMap { Self.modifierKeys[$0] }.filter { !heldFlags.contains($0.1) }
+        func flagsChanged(_ c: CGKeyCode) {
+            guard let e = CGEvent(keyboardEventSource: source, virtualKey: c, keyDown: true) else { return }
+            e.type = .flagsChanged
+            e.flags = f
+            post(e)
+        }
+        for (c, flag) in keys { f.insert(flag); flagsChanged(c); usleep(12_000) }
+        key(code, mods: mods)
+        usleep(12_000)
+        for (c, flag) in keys.reversed() { f.remove(flag); flagsChanged(c) }
+    }
+
     /// Holds a modifier down (or lets it go) until told otherwise, e.g. ⌘ while tapping Tab.
     func modifier(_ name: String, down: Bool) {
         guard let (code, flag) = Self.modifierKeys[name] else { return }

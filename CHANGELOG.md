@@ -4,6 +4,13 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.7.7 · 2026-12-19
+
+- Mission Control, App Exposé and Show Desktop now open through macOS's own Mission Control app, so the gestures (and the Mission Control key) work even where the keyboard shortcuts don't.
+- Switching desktops presses Control the way a keyboard does (down, arrow, up), which macOS's desktop shortcuts need.
+- The first fingers of a three- or four-finger swipe no longer scroll the Mac before the rest land.
+- A two-finger touch that moved is never taken as a two-finger tap (right-click).
+
 ## 1.7.6 · 2026-12-19
 
 - Three- and four-finger gestures are much easier to trigger: each finger counts from where it landed, so a finger slipping off the glass partway, fingers landing one after another, or a thumb that travels further than the fingers in a pinch no longer spoils the gesture. Shorter swipes and pinches count.

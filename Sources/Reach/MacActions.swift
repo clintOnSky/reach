@@ -90,12 +90,14 @@ enum MacActions {
         let input = Input.shared
         input.queue.async {
             switch name {
-            case "mission": input.key(CGKeyCode(kVK_UpArrow), mods: ["ctrl"])
-            case "appwindows": input.key(CGKeyCode(kVK_DownArrow), mods: ["ctrl"])
-            case "spaceleft": input.key(CGKeyCode(kVK_LeftArrow), mods: ["ctrl"])
-            case "spaceright": input.key(CGKeyCode(kVK_RightArrow), mods: ["ctrl"])
+            // Mission Control, App Exposé and the desktop come from macOS's Mission Control app, which works
+            // whatever the keyboard shortcuts are; the shortcut is only the fallback.
+            case "mission": if !missionControl(nil) { input.chord(CGKeyCode(kVK_UpArrow), mods: ["ctrl"]) }
+            case "appwindows": if !missionControl("2") { input.chord(CGKeyCode(kVK_DownArrow), mods: ["ctrl"]) }
+            case "spaceleft": input.chord(CGKeyCode(kVK_LeftArrow), mods: ["ctrl"])
+            case "spaceright": input.chord(CGKeyCode(kVK_RightArrow), mods: ["ctrl"])
             case "spotlight": input.key(CGKeyCode(kVK_Space), mods: ["cmd"])
-            case "desktop": input.key(CGKeyCode(kVK_F11), mods: ["fn"])
+            case "desktop": if !missionControl("1") { input.chord(CGKeyCode(kVK_F11), mods: ["fn"]) }
             case "forcequit": input.key(CGKeyCode(kVK_Escape), mods: ["opt", "cmd"])
             case "back", "forward": navigate(forward: name == "forward")
             case "launchpad": DispatchQueue.main.async { _ = open(bundleID: "com.apple.apps.launcher") ?? open(bundleID: "com.apple.launchpad.launcher") }
@@ -103,6 +105,14 @@ enum MacActions {
             default: break
             }
         }
+    }
+
+    /// Runs macOS's Mission Control app: no argument opens Mission Control, "2" shows the front app's windows,
+    /// "1" shows the desktop. Running it again while it's showing puts things back.
+    private static func missionControl(_ arg: String?) -> Bool {
+        let exe = URL(fileURLWithPath: "/System/Applications/Mission Control.app/Contents/MacOS/Mission Control")
+        guard FileManager.default.isExecutableFile(atPath: exe.path) else { return false }
+        do { _ = try Process.run(exe, arguments: arg.map { [$0] } ?? []); return true } catch { log("mission control:", error.localizedDescription); return false }
     }
 
     /// Apps that go back and forward with ⌘[ and ⌘] (as a trackpad swipe does), where those keys don't edit text.

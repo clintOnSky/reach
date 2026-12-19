@@ -384,6 +384,9 @@ class Velocity {
 const centroid = (pts) => { let x = 0, y = 0; for (const p of pts) { x += p.x; y += p.y; } return { x: x / pts.length, y: y / pts.length }; };
 const spread = (pts) => (pts.length < 2 ? 0 : Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
 
+/// The fingers of a three- or four-finger swipe land a few hundredths of a second apart: scrolling waits this
+/// long, so the first fingers don't scroll the Mac before the rest arrive.
+const LANDING_MS = 90;
 const radius = (pts) => { const c = centroid(pts); let r = 0; for (const p of pts) r += Math.hypot(p.x - c.x, p.y - c.y); return r / pts.length; };
 
 /// What three fingers sideways do: as chosen here, or else as on the Mac's trackpad.
@@ -492,7 +495,7 @@ class Trackpad {
     node.addEventListener('pointercancel', (e) => this.up(e, true));
   }
 
-  reset() { this.mode = null; this.maxN = 0; this.moved = 0; this.vel = new Velocity(); this.multi = new MultiFinger(); this.dragging = false; this.tapDrag = false; }
+  reset() { this.mode = null; this.maxN = 0; this.moved = 0; this.moved2 = false; this.vel = new Velocity(); this.multi = new MultiFinger(); this.dragging = false; this.tapDrag = false; }
 
   down(e) {
     e.preventDefault();
@@ -509,7 +512,7 @@ class Trackpad {
     }
     this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() });
     this.maxN = Math.max(this.maxN, this.pts.size);
-    if (this.pts.size === 2) { this.c0 = centroid([...this.pts.values()]); this.d0 = spread([...this.pts.values()]); this.dLast = this.d0; }
+    if (this.pts.size === 2) { this.t2 = performance.now(); this.c0 = centroid([...this.pts.values()]); this.d0 = spread([...this.pts.values()]); this.dLast = this.d0; }
     if (this.pts.size >= 3 && this.mode !== 'drag') {
       if (this.mode === 'scroll') send({ t: 'sc', dx: 0, dy: 0, ph: 4, mph: 0 });
       this.mode = 'multi';
@@ -552,8 +555,9 @@ class Trackpad {
       const c = centroid(pts), d = spread(pts);
       if (!this.mode || this.mode === 'move') {
         const travel = Math.hypot(c.x - this.c0.x, c.y - this.c0.y);
+        if (travel > 8) this.moved2 = true; // moved: not a two-finger tap
         if (this.pinchZoomsView && this.d0 > 0 && Math.abs(d / this.d0 - 1) > 0.12) this.mode = 'pinch';
-        else if (travel > 4) { this.mode = 'scroll'; this.scrollStarted = false; this.cLast = c; }
+        else if (travel > 4 && performance.now() - this.t2 > LANDING_MS) { this.mode = 'scroll'; this.scrollStarted = false; this.cLast = c; }
         else if (this.d0 > 0 && Math.abs(d / this.d0 - 1) > 0.18) this.mode = 'pinch';
         if (this.mode === 'pinch') { this.dLast = d; this.cLast = c; }
       }
@@ -605,7 +609,7 @@ class Trackpad {
         haptic();
         return;
       }
-      if (this.maxN === 2) { click(1, 1); haptic(); }
+      if (this.maxN === 2 && !this.moved2) { click(1, 1); haptic(); }
     }
     this.lastTap = { t: 0, n: 0 };
   }
@@ -628,7 +632,7 @@ class DirectTouch {
     this.node.setPointerCapture?.(e.pointerId);
     stopMomentum();
     if (this.pts.size === 0) {
-      this.mode = null; this.maxN = 0; this.moved = 0; this.vel = new Velocity(); this.multi = new MultiFinger();
+      this.mode = null; this.maxN = 0; this.moved = 0; this.moved2 = false; this.vel = new Velocity(); this.multi = new MultiFinger();
       this.t0 = performance.now();
       this.start = { x: e.clientX, y: e.clientY };
       clearTimeout(this.hold);
@@ -649,6 +653,7 @@ class DirectTouch {
       if (this.mode === 'scroll') { send({ t: 'sc', dx: 0, dy: 0, ph: 4, mph: 0 }); }
       if (this.mode !== 'drag') this.mode = null;
       const pts = [...this.pts.values()];
+      this.t2 = performance.now();
       this.c0 = centroid(pts); this.cLast = this.c0; this.d0 = spread(pts); this.dLast = this.d0;
     }
     if (this.pts.size >= 3 && this.mode !== 'drag') {
@@ -666,7 +671,7 @@ class DirectTouch {
     const n = this.pts.size;
     if (n === 1 && this.maxN === 1) {
       this.moved += Math.hypot(dx, dy);
-      if (!this.mode && this.moved > 8) { clearTimeout(this.hold); this.mode = view.zoomed() ? 'pan' : 'scroll'; this.scrollStarted = false; }
+      if (!this.mode && this.moved > 8 && performance.now() - this.t0 > LANDING_MS) { clearTimeout(this.hold); this.mode = view.zoomed() ? 'pan' : 'scroll'; this.scrollStarted = false; }
       if (this.mode === 'drag') {
         const q = view.toNorm(e.clientX, e.clientY);
         send({ t: 'ma', x: q.x, y: q.y }); view.predictAbs(q.x, q.y);
@@ -684,9 +689,10 @@ class DirectTouch {
     if (n === 2) {
       const pts = [...this.pts.values()];
       const c = centroid(pts), d = spread(pts);
+      if (Math.hypot(c.x - this.c0.x, c.y - this.c0.y) > 8) this.moved2 = true; // moved: not a two-finger tap
       if (!this.mode) {
         if (this.d0 > 0 && Math.abs(d / this.d0 - 1) > 0.07) this.mode = 'pinch';
-        else if (Math.hypot(c.x - this.c0.x, c.y - this.c0.y) > 8) { this.mode = 'scroll2'; this.scrollStarted = false; }
+        else if (Math.hypot(c.x - this.c0.x, c.y - this.c0.y) > 8 && performance.now() - this.t2 > LANDING_MS) { this.mode = 'scroll2'; this.scrollStarted = false; }
       }
       if (this.mode === 'pinch') {
         view.zoomAt(d / (this.dLast || d), c.x, c.y);
@@ -719,7 +725,7 @@ class DirectTouch {
     if (this.mode || cancelled || dt > 380) return;
     const q = view.toNorm(this.start.x, this.start.y);
     if (!q.inside) return;
-    if (this.maxN === 2) { click(1, 1, q); haptic(); return; }
+    if (this.maxN === 2) { if (!this.moved2) { click(1, 1, q); haptic(); } return; }
     const now = performance.now();
     const near = Math.hypot(this.start.x - this.lastTap.x, this.start.y - this.lastTap.y) < 28;
     const n = now - this.lastTap.t < 360 && near ? Math.min(this.lastTap.n + 1, 3) : 1;
