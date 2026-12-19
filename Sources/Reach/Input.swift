@@ -199,10 +199,12 @@ final class Input {
 
     /// Types text into the focused field. Characters the layout has keys for are pressed as keys, which
     /// terminals and games take more reliably; anything else (emoji, accents) goes in as a Unicode event.
-    func type(text: String) {
+    /// softBreaks: line breaks go in as Shift-Return, which starts a new line in chat apps (Claude, Slack, WhatsApp…)
+    /// instead of sending each line as its own message. Text editors take it as a plain new line.
+    func type(text: String, softBreaks: Bool = false) {
         for ch in text {
             let s = String(ch)
-            if s == "\n" || s == "\r\n" || s == "\r" { lastTypedAt = Date(); key(CGKeyCode(kVK_Return)); continue }
+            if s == "\n" || s == "\r\n" || s == "\r" { lastTypedAt = Date(); key(CGKeyCode(kVK_Return), mods: softBreaks ? ["shift"] : []); continue }
             if s == "\t" { key(CGKeyCode(kVK_Tab)); continue }
             if let k = KeyLayout.shared.lookup(s) {
                 var mods: [String] = []

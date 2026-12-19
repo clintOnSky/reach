@@ -33,7 +33,7 @@ final class MacAudioTap {
         self.onAudio = onAudio
 
         let desc = CATapDescription(stereoGlobalTapButExcludeProcesses: Self.excludedProcesses())
-        desc.name = "Reach phone sound"
+        desc.name = "Reach device sound"
         desc.isPrivate = true
         desc.muteBehavior = .mutedWhenTapped
         var tap = AudioObjectID(kAudioObjectUnknown)
@@ -55,7 +55,7 @@ final class MacAudioTap {
 
         let outputUID = try Self.defaultOutputUID()
         let aggregate: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "Reach phone sound",
+            kAudioAggregateDeviceNameKey: "Reach device sound",
             kAudioAggregateDeviceUIDKey: "local.reach.tap." + UUID().uuidString,
             kAudioAggregateDeviceMainSubDeviceKey: outputUID,
             kAudioAggregateDeviceIsPrivateKey: true,

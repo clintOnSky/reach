@@ -696,9 +696,11 @@ function composeInit() {
   }
 
   const sendBox = () => {
-    const s = ta.value.replace(/\n+$/, '');
+    // Pasted text often ends in a line break, and its lines would each press Return: the end is trimmed, and the
+    // Mac types the breaks inside as Shift-Return (a new line, not "send", in chat apps).
+    const s = ta.value.replace(/\r\n?/g, '\n').replace(/\s+$/, '');
     if (!s.trim()) { ta.value = ''; showClear(); if (prefs.pressReturn) sendKey(CODES.return); return; }
-    send({ t: 'text', s, ret: !!prefs.pressReturn });
+    send({ t: 'text', s, ret: !!prefs.pressReturn, soft: true });
     remember(s);
     ta.value = '';
     justSent = s; justSentAt = Date.now();
@@ -777,7 +779,8 @@ function composeInit() {
     const bs = [...old.slice(p)].length + extraBs;
     const add = v.slice(p);
     if (bs) send({ t: 'bs', n: bs });
-    if (add) send({ t: 'text', s: add });
+    // A single line break is the Enter key; breaks inside a pasted chunk are new lines, not "send".
+    if (add) send({ t: 'text', s: add, soft: add.length > 1 });
     live.sent = v;
     if (!ta.value.startsWith(SENTINEL) || live.sent.length > 400) {
       if (live.sent.length > 400) live.sent = '';
@@ -898,7 +901,7 @@ function remember(s) {
   savePrefs();
 }
 
-export function resendHistory(s) { send({ t: 'text', s, ret: !!prefs.pressReturn }); remember(s); }
+export function resendHistory(s) { send({ t: 'text', s, ret: !!prefs.pressReturn, soft: true }); remember(s); }
 
 // ---------------------------------------------------------------------------------------------
 // Panels

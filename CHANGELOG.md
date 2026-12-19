@@ -4,6 +4,18 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.7.3 · 2026-12-19
+
+- Pasting several lines into the Type box sent each line as its own message in chat apps (Claude, Slack, WhatsApp…), because every line break pressed Return. Line breaks now go in as Shift-Return, a new line in chat apps and a plain new line elsewhere, and a line break at the end of pasted text is dropped. "Press Return after sending" still sends it.
+- Making the extra display the Mac's main display (or moving displays around in System Settings) left the pointer lost: it disappeared, stopped short of the edges, or showed on two screens. Reach now follows the new arrangement.
+- TV: the phone's layout no longer flashes up for a moment when the app opens.
+- TV: leaving remote mode goes straight back to the extra display, without the main display or an old picture flashing up first. The button is now called *Exit Remote*.
+- Changing picture quality keeps the current picture up until the new one is ready, instead of blanking or jumping in between.
+- TV: holding left or right in the apps row walks along it smoothly, one app at a time, and keeps the chosen app in view.
+- Reach's menu says "device" instead of "phone" wherever a TV works too: *Add a device*, *Let devices control this Mac*, *Play Mac sound on the device*, *Paired devices* (with a TV icon for TVs), and the Allow prompt on the Mac. The microphone and file settings still say phone, since only a phone does those.
+- *Open Reach when this Mac starts (at login)* is now first among the menu's settings (it was "Start Reach when I log in", lower down). Off unless you turn it on. If macOS wants it approved, the menu says so, with a button to the Login Items settings.
+- Less lag on a busy network: the picture now drops frames once it's about 0.4 s behind the Mac (it used to let up to 2 s pile up), and Auto turns the data rate down sooner.
+
 ## 1.7.2 · 2026-12-19
 
 - Normal picture quality is back, next to Auto: Auto, Low, Normal and Sharp, on the phone and the TV. Normal is the steady quality from before 1.7.1; Auto still follows the network and stays the default.

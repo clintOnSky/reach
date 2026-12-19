@@ -36,11 +36,9 @@ function giveUpH264() {
 
 export function configure(cfg) {
   codec = cfg.codec;
-  if (cfg.w !== videoW || cfg.h !== videoH) {
-    videoW = cfg.w; videoH = cfg.h;
-    canvas.width = videoW; canvas.height = videoH;
-    layout();
-  }
+  // A new size (another quality or display) takes effect with its first picture, so the old one stays up until
+  // then instead of the screen going blank or jumping in between. JPEG frames resize themselves.
+  if (!videoW || codec === 'jpeg') sizeTo(cfg.w, cfg.h);
   if (codec === 'jpeg') { closeDecoder(); waitingKey = false; return; }
   if (decoder && decoder.state === 'configured' && cfg.desc === lastDesc) return;
   lastDesc = cfg.desc;
@@ -49,6 +47,7 @@ export function configure(cfg) {
   decoder = new VideoDecoder({
     output: (frame) => {
       failures = 0;
+      if (frame.displayWidth !== videoW || frame.displayHeight !== videoH) sizeTo(frame.displayWidth, frame.displayHeight);
       ctx.drawImage(frame, 0, 0, videoW, videoH);
       frame.close();
       frames++;
@@ -62,13 +61,13 @@ export function configure(cfg) {
       send({ t: 'kf' });
     },
   });
-  const config = { codec, codedWidth: videoW, codedHeight: videoH, description, optimizeForLatency: true };
+  const config = { codec, codedWidth: cfg.w, codedHeight: cfg.h, description, optimizeForLatency: true };
   VideoDecoder.isConfigSupported(config).then((r) => { if (!r.supported) giveUpH264(); }, () => {});
   try {
-    decoder.configure({ codec, codedWidth: videoW, codedHeight: videoH, description, optimizeForLatency: true, hardwareAcceleration: 'prefer-hardware' });
+    decoder.configure({ codec, codedWidth: cfg.w, codedHeight: cfg.h, description, optimizeForLatency: true, hardwareAcceleration: 'prefer-hardware' });
   } catch (e) {
     // Some browsers reject the hardware hint; try without it.
-    try { decoder.configure({ codec, codedWidth: videoW, codedHeight: videoH, description, optimizeForLatency: true }); }
+    try { decoder.configure({ codec, codedWidth: cfg.w, codedHeight: cfg.h, description, optimizeForLatency: true }); }
     catch (e2) { console.warn(e2); giveUpH264(); }
   }
   waitingKey = true;
@@ -99,6 +98,16 @@ export function frame(type, key, ts, data) {
     decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: ts * 1000, data }));
   } catch (e) { waitingKey = true; send({ t: 'kf' }); }
 }
+
+function sizeTo(w, h) {
+  if (w === videoW && h === videoH) return;
+  videoW = w; videoH = h;
+  canvas.width = w; canvas.height = h;
+  layout();
+}
+
+/// Blank (black) until the next picture arrives.
+export function clearPicture() { ctx.clearRect(0, 0, canvas.width, canvas.height); }
 
 export function resetVideo() {
   closeDecoder();

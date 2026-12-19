@@ -79,6 +79,16 @@ final class ReachServer: ObservableObject {
                   let front = Session.frontInfo(a) else { return }
             self?.active?.send(["t": "front"].merging(front) { $1 })
         }
+        // Displays rearranged (another main display, one moved or resized in System Settings › Displays): every
+        // display's position changes, so the pointer's area and where the phone or TV draws the pointer are worked
+        // out again. Left stale, the pointer vanished and stopped short of the edges, or showed on two screens.
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let s = self?.active else { return }
+            var ids = [CGDirectDisplayID](repeating: 0, count: 16), n: UInt32 = 0
+            guard CGGetActiveDisplayList(16, &ids, &n) == .success, ids.prefix(Int(n)).contains(s.displayID) else { return }
+            let b = CGDisplayBounds(s.displayID)
+            Input.shared.queue.async { Input.shared.bounds = b }
+        }
         DisplayDimmer.shared.restoreAfterCrash()
         DisplayDimmer.shared.onLocalUse = { [weak self] in
             self?.active?.toast("Someone is using the Mac, so its screens lit up again")
@@ -407,7 +417,7 @@ final class ReachServer: ObservableObject {
         return r
     }
 
-    /// "Let phones and TVs control this Mac" changed in the menu.
+    /// "Let devices control this Mac" changed in the menu.
     func controlSettingChanged() {
         guard !Settings.shared.allowControl, let s = micSession else { return }
         PhoneMic.shared.stop()
@@ -482,7 +492,7 @@ final class ReachServer: ObservableObject {
     fileprivate func startStream(for s: Session) {
         let display = s.displayID
         Input.shared.queue.async { Input.shared.bounds = CGDisplayBounds(display) }
-        guard !s.remote else { return }
+        guard !s.remote, !s.awaitingDisplay else { return }
         waitingForKey = false
         keyRequested = false
         // Without permission, asking ScreenCaptureKit would pop a system prompt on the Mac mid-session; the menu's
@@ -530,8 +540,10 @@ final class ReachServer: ObservableObject {
         streamer.onVideo = { [weak self] data, key, pts in
             guard let self, let ws = self.sink.value else { return }
             let backlog = ws.pendingBytes
-            // On a slow link, skip frames rather than fall behind; restart from a keyframe once it clears.
-            let drop = backlog > 1_500_000 || (self.waitingForKey && !key)
+            // On a slow link, skip frames rather than fall behind; restart from a keyframe once it clears. The limit is
+            // about 0.4 s of video (it was 1.5 MB, up to 2 s behind at Normal): past that, the picture lags the Mac.
+            let limit = max(400_000, self.streamer.bitrateNow / 8 * 4 / 10)
+            let drop = backlog > limit || (self.waitingForKey && !key)
             self.streamer.reportNetwork(backlog: backlog, dropped: drop)
             if drop {
                 self.waitingForKey = true
@@ -553,7 +565,7 @@ final class ReachServer: ObservableObject {
     }
 
     private func sendAudio(_ data: Data) {
-        // The last word: with "Play Mac sound on the phone or TV" off, no sound leaves the Mac, whatever is still capturing.
+        // The last word: with "Play Mac sound on the device" off, no sound leaves the Mac, whatever is still capturing.
         guard Settings.shared.allowSound, let ws = sink.value, ws.pendingBytes < 600_000 else { return }
         ws.send(binary: Self.frame(type: 3, key: false, ts: 0, data: data))
     }
@@ -702,6 +714,7 @@ final class Session: WebSocketDelegate {
     let ip: String
     private weak var server: ReachServer?
     private(set) var name = "Device"
+    fileprivate var awaitingDisplay = false  // an extra display is being added; the picture starts on it
     private(set) var deviceID: String?
     private let isActive = Locked(false)
     private(set) var wasKicked = false
@@ -853,7 +866,7 @@ final class Session: WebSocketDelegate {
             case "char": input.press(char: (o["c"] as? String) ?? "", mods: (o["mods"] as? [String]) ?? [])
             case "mod": input.modifier((o["k"] as? String) ?? "", down: (o["d"] as? Bool) ?? false)
             case "text":
-                input.type(text: (o["s"] as? String) ?? "")
+                input.type(text: (o["s"] as? String) ?? "", softBreaks: (o["soft"] as? Bool) == true)
                 if (o["ret"] as? Bool) == true { input.key(36) }
             case "bs": input.backspace(int(o["n"]))
             case "media": input.media((o["k"] as? String) ?? "")
@@ -890,8 +903,12 @@ final class Session: WebSocketDelegate {
         case "vdisp":
             if (o["on"] as? Bool) == true {
                 if let id = VirtualDisplay.shared.create(width: int(o["w"]), height: int(o["h"])) {
+                    // Until it's ready, nothing else starts the picture: leaving remote mode would otherwise show
+                    // the main display for a moment first.
+                    awaitingDisplay = true
                     // Give macOS a moment to arrange the new display before capturing it.
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                        self.awaitingDisplay = false
                         self.displayID = id
                         server.startStream(for: self)
                         self.sendWelcome()

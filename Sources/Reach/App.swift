@@ -88,11 +88,15 @@ final class Prefs: ObservableObject {
     @Published var sharing: Bool { didSet { if sharing != s.sharing { ReachServer.shared.setSharing(sharing) } } }
     @Published var startAtLogin: Bool {
         didSet {
-            guard startAtLogin != (SMAppService.mainApp.status == .enabled) else { return }
+            let on = [.enabled, .requiresApproval].contains(SMAppService.mainApp.status)
+            guard startAtLogin != on else { return }
             do { if startAtLogin { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
             catch { log("login item:", error.localizedDescription) }
+            loginNeedsApproval = SMAppService.mainApp.status == .requiresApproval
         }
     }
+    /// macOS turned the login item off in System Settings › General › Login Items (or wants it approved there).
+    @Published var loginNeedsApproval = SMAppService.mainApp.status == .requiresApproval
     @Published var phoneMicAsDefault: Bool { didSet { s.phoneMicAsDefault = phoneMicAsDefault } }
     @Published var micInstalled = PhoneMic.shared.installed
     @Published var micNeedsUpdate = PhoneMic.shared.needsUpdate
@@ -113,7 +117,7 @@ final class Prefs: ObservableObject {
         phoneMicAsDefault = s.phoneMicAsDefault
         disconnectAction = s.disconnectAction
         sharing = s.sharing
-        startAtLogin = SMAppService.mainApp.status == .enabled
+        startAtLogin = [.enabled, .requiresApproval].contains(SMAppService.mainApp.status)
     }
 
     func refreshPermissions() {
@@ -123,6 +127,7 @@ final class Prefs: ObservableObject {
         clipOK = Clipboard.canRead
         micInstalled = PhoneMic.shared.installed
         micNeedsUpdate = PhoneMic.shared.needsUpdate
+        loginNeedsApproval = SMAppService.mainApp.status == .requiresApproval
     }
 
     func installMic(remove: Bool = false) {
@@ -152,7 +157,7 @@ struct WindowView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: "iphone").font(.title3)
-                Text("Reach is running. It lives in the menu bar at the top of the screen, as this phone icon. If you can't see it there, the menu bar is full (on a MacBook, icons hide behind the notch): open Reach again from Applications to bring back this window.")
+                Text("Reach is running. It lives in the menu bar at the top of the screen, as this icon. If you can't see it there, the menu bar is full (on a MacBook, icons hide behind the notch): open Reach again from Applications to bring back this window.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .padding(12)
@@ -231,7 +236,7 @@ struct MenuView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Reach needs two permissions").font(.subheadline.weight(.semibold))
             if !prefs.screenOK {
-                permissionRow("Screen Recording", detail: "to show your screen on your phone or TV") {
+                permissionRow("Screen Recording", detail: "to show your screen on your devices") {
                     if !CGRequestScreenCaptureAccess() {
                         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
                     }
@@ -272,8 +277,8 @@ struct MenuView: View {
                             .background(Color.white).clipShape(RoundedRectangle(cornerRadius: 6))
                     }
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Add a phone or TV").font(.subheadline.weight(.semibold))
-                        Text("Scan with the phone's camera, or open this on the phone or TV:").font(.caption).foregroundStyle(.secondary)
+                        Text("Add a device").font(.subheadline.weight(.semibold))
+                        Text("Scan with a phone's camera, or open this on the device (phone, tablet or TV):").font(.caption).foregroundStyle(.secondary)
                         HStack(spacing: 6) {
                             Text("http://\(ip):\(Settings.shared.setupPort)")
                                 .font(.caption.monospaced()).textSelection(.enabled)
@@ -295,21 +300,30 @@ struct MenuView: View {
                 HStack(spacing: 6) {
                     Text("Already set up? Open \(server.appURL(ip: ip))")
                         .font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
-                    CopyButton(text: server.appURL(ip: ip), help: "Copy the link for phones and TVs that are already set up")
+                    CopyButton(text: server.appURL(ip: ip), help: "Copy the link for devices that are already set up")
                 }
             }
         } else if server.running {
-            Text("Connect this Mac to Wi-Fi or Ethernet to add a phone or TV.").font(.callout).foregroundStyle(.secondary)
+            Text("Connect this Mac to Wi-Fi or Ethernet to add a device.").font(.callout).foregroundStyle(.secondary)
         }
     }
 
     private var options: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Toggle("Let phones and TVs control this Mac", isOn: $prefs.allowControl)
+            Toggle("Open Reach when this Mac starts (at login)", isOn: $prefs.startAtLogin)
+            if prefs.startAtLogin && prefs.loginNeedsApproval {
+                HStack {
+                    Text("macOS needs you to allow it: turn Reach on under Login Items.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button("Open…") { SMAppService.openSystemSettingsLoginItems() }.controlSize(.small)
+                }.padding(.leading, 18)
+            }
+            Toggle("Let devices control this Mac", isOn: $prefs.allowControl)
             Toggle("Share the clipboard", isOn: $prefs.shareClipboard)
             if prefs.shareClipboard && !prefs.clipOK {
                 HStack {
-                    Text("Copy from this Mac: choose Always Allow when macOS asks, so the phone can get what you copy here.")
+                    Text("Copy from this Mac: choose Always Allow when macOS asks, so your devices can get what you copy here.")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     Button("Allow…") {
@@ -318,17 +332,16 @@ struct MenuView: View {
                     }.controlSize(.small)
                 }.padding(.leading, 18)
             }
-            Toggle("Play Mac sound on the phone or TV", isOn: $prefs.allowSound)
+            Toggle("Play Mac sound on the device", isOn: $prefs.allowSound)
             if #available(macOS 14.2, *), prefs.allowSound {
-                Toggle("Keep the Mac quiet while the phone or TV plays it", isOn: $prefs.keepMacQuiet).padding(.leading, 18)
+                Toggle("Keep the Mac quiet while the device plays it", isOn: $prefs.keepMacQuiet).padding(.leading, 18)
             }
             micOptions
             Toggle("Darken other screens with the extra display", isOn: $prefs.darkenOthers)
             Toggle("Paste files sent from the phone", isOn: $prefs.pasteSentFiles)
             Toggle("Keep the Mac awake while sharing", isOn: $prefs.keepAwake)
-            Toggle("Start Reach when I log in", isOn: $prefs.startAtLogin)
             HStack {
-                Text("When the phone or TV disconnects")
+                Text("When the device disconnects")
                 Spacer()
                 Picker("", selection: $prefs.disconnectAction) {
                     ForEach(DisconnectAction.allCases) { Text($0.label).tag($0) }
@@ -404,10 +417,10 @@ struct MenuView: View {
 
     private var devicesSection: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Paired phones and TVs").font(.callout)
+            Text("Paired devices").font(.callout)
             ForEach(server.devices, id: \.id) { d in
                 HStack {
-                    Image(systemName: "iphone").foregroundStyle(.secondary)
+                    Image(systemName: d.name.localizedCaseInsensitiveContains("TV") ? "tv" : d.name.localizedCaseInsensitiveContains("iPad") ? "ipad" : "iphone").foregroundStyle(.secondary)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(d.name).font(.callout)
                         if let seen = d.lastSeen {

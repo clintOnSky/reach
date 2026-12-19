@@ -28,6 +28,7 @@ let ignorePop = false;
 let sleepAt = 0;         // when the Mac's sleep timer goes off (this page's clock), or 0
 let extraTried = false;  // the extra display was asked for on this connection
 let warned = false;
+let lastStep = 0;        // when a held arrow last moved the focus
 
 // Pointer mode's state.
 const held = new Set();
@@ -94,6 +95,7 @@ function apply() {
   const leaving = wasOn && !on;
   wasOn = on;
   $('#app').classList.toggle('tv', on);
+  document.documentElement.classList.toggle('tv-boot', on);
   $('#app').classList.toggle('tv-remote', on && !!prefs.remote);
   root.classList.toggle('hidden', !on);
   if (!on) {
@@ -119,7 +121,7 @@ function showHint() {
 
 function blocked() {
   if (app.control) return false;
-  if (!warned) { toast('Control is turned off on the Mac, so the remote can\'t play or pause. Turn on "Let phones and TVs control this Mac" in Reach\'s menu.', { ms: 6000 }); warned = true; }
+  if (!warned) { toast('Control is turned off on the Mac, so the remote can\'t play or pause. Turn on "Let devices control this Mac" in Reach\'s menu.', { ms: 6000 }); warned = true; }
   return true;
 }
 const media = (k) => { if (!blocked()) send({ t: 'media', k }); };
@@ -159,7 +161,14 @@ function onKey(e) {
   }
   if (bar) {
     poke();
-    if (ARROWS[e.key]) { stop(e); moveFocus(pop ? pop.box : bar, e.key); return; }
+    if (ARROWS[e.key]) {
+      stop(e);
+      // Held: one step every 90 ms, so the row keeps up instead of the focus running off past what's shown.
+      if (e.repeat && performance.now() - lastStep < 90) return;
+      lastStep = performance.now();
+      moveFocus(pop ? pop.box : bar, e.key, e.repeat);
+      return;
+    }
     if (isOK(e)) { stop(e); okDown(e); }
     return;
   }
@@ -199,7 +208,18 @@ function okUp() {
 }
 
 // Moves focus to the nearest button in the arrow's direction.
-function moveFocus(box, dir) {
+function moveFocus(box, dir, held = false) {
+  const cur0 = document.activeElement;
+  // In the apps row, left and right go to the next app along, wherever the row has scrolled to.
+  if (cur0?.classList.contains('tv-app') && (dir === 'ArrowLeft' || dir === 'ArrowRight')) {
+    const next = dir === 'ArrowLeft' ? cur0.previousElementSibling : cur0.nextElementSibling;
+    if (next?.classList.contains('tv-app')) {
+      next.focus({ preventScroll: true });
+      next.scrollIntoView({ block: 'nearest', inline: 'center', behavior: held ? 'auto' : 'smooth' });
+      fillIcons();
+    }
+    return;
+  }
   const items = [...box.querySelectorAll('button, input')].filter((b) => b.offsetParent && !b.disabled);
   if (!items.length) return;
   const cur = document.activeElement;
@@ -331,7 +351,7 @@ function renderBar() {
     pill('space', 'play', 'Space', () => key(49)), pill('esc', 'close', 'Esc', () => key(53)), pill('full', 'full', 'Full screen', () => key(3, ['ctrl', 'cmd'])),
     el('div', { class: 'tv-sep' }),
     ...(remote
-      ? [pill('show', 'display', 'Show the screen', () => setRemote(false)), sleep, exit]
+      ? [pill('show', 'display', 'Exit Remote', () => setRemote(false)), sleep, exit]
       : [pill('screen', 'display', 'Screen', (b) => openPop('screen', b), { menu: true }),
         pill('picture', pic === 'zoom' ? 'fill' : pic === 'stretch' ? 'stretch' : 'fit', pic === 'zoom' ? 'Zoom' : pic === 'stretch' ? 'Stretch' : 'Fit', (b) => openPop('picture', b), { menu: true }),
         pill('sound', prefs.sound ? 'soundOn' : 'soundOff', 'Sound on TV', async () => { await toggleSound(); renderBar(); }, { on: prefs.sound }),
@@ -496,12 +516,16 @@ function restoreExtra(displays) {
 function setRemote(on) {
   prefs.remote = on;
   savePrefs();
+  // Back from remote with an extra display: ask for it first, so the Mac goes straight to it.
+  if (!on && tvOn() && prefs.tvExtra && !app.displays.some((d) => d.virtual)) { extraTried = false; restoreExtra(app.displays); }
   send({ t: 'remote', on });
   // With nothing on the TV, an extra display is a screen nobody can see: put it away until the screen is back.
   if (on && app.displays.some((d) => d.virtual)) send({ t: 'vdisp', on: false });
   if (on) view.resetVideo();
   emit('remote');
-  if (!on) { hideBar(); extraTried = false; restoreExtra(app.displays); }
+  // Back from remote: the old picture is wiped first, so the last frame from before (or the wrong display) never
+  // flashes up.
+  if (!on) { view.clearPicture(); hideBar(); }
   apply();
   if (on) bar?.querySelector('[data-id="show"]')?.focus();
 }

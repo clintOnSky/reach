@@ -158,7 +158,7 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
     func reportNetwork(backlog: Int, dropped: Bool) {
         guard quality == .auto, !jpegMode else { return }
         // One big frame (a keyframe) can back up the line for a moment on any network: only count it slow when it keeps happening.
-        if backlog > 500_000 { netSlow += 1 }
+        if backlog > max(200_000, autoRate / 8 / 4) { netSlow += 1 }  // over ¼ s behind
         if backlog > 120_000 { netBusy += 1 }
         netDropped = netDropped || dropped
         let now = CACurrentMediaTime(), span = now - netWindowStart
@@ -177,6 +177,9 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
         autoRate = rate
         videoQueue.async { if let s = self.session { VTSessionSetProperty(s, key: kVTCompressionPropertyKey_AverageBitRate, value: rate as CFNumber) } }
     }
+
+    /// The data rate being sent now, in bits a second.
+    var bitrateNow: Int { quality == .high ? 14_000_000 : quality == .low ? 2_500_000 : quality == .normal ? 7_000_000 : autoRate }
 
     func requestKeyFrame() {
         videoQueue.async {
@@ -209,7 +212,7 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
                                             imageBufferAttributes: nil, compressedDataAllocator: nil,
                                             outputCallback: nil, refcon: nil, compressionSessionOut: &s)
         guard st == noErr, let s else { onError?("The video encoder couldn't start (\(st))"); return }
-        let bitrate: Int = quality == .high ? 14_000_000 : quality == .low ? 2_500_000 : quality == .normal ? 7_000_000 : autoRate
+        let bitrate = bitrateNow
         VTSessionSetProperty(s, key: kVTCompressionPropertyKey_RealTime, value: kCFBooleanTrue)
         VTSessionSetProperty(s, key: kVTCompressionPropertyKey_ProfileLevel, value: kVTProfileLevel_H264_High_AutoLevel)
         VTSessionSetProperty(s, key: kVTCompressionPropertyKey_AllowFrameReordering, value: kCFBooleanFalse)

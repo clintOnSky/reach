@@ -17,10 +17,10 @@ enum PairApproval {
         let alert = NSAlert()
         alert.messageText = "Allow “\(name)” to control this Mac?"
         alert.informativeText = """
-        A phone at \(ip) entered Reach's pairing code. If you allow it, it can see your screen and use \
+        A device at \(ip) entered Reach's pairing code. If you allow it, it can see your screen and use \
         the keyboard and mouse.
 
-        Only choose Allow if this is the phone you're setting up right now.
+        Only choose Allow if this is the device you're setting up right now.
         """
         alert.alertStyle = .warning
         alert.addButton(withTitle: "Don't Allow")   // the default: pressing Return doesn't allow

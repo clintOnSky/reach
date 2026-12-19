@@ -55,8 +55,9 @@ and Accessibility (in System Settings, turn Reach off and on again if it's liste
 Click the phone icon in the menu bar (or open Reach again to get its window), then **Allow** next to Screen Recording and Accessibility.
 
 Optional, also in the menu:
+- **Open Reach when this Mac starts (at login)**: off unless you tick it. If macOS asks you to approve it, turn Reach on under System Settings › General › Login Items (the menu's *Open…* button goes there).
 - **Copy from this Mac › Allow…**: on macOS 15.4 and later, the Mac asks before apps read the clipboard. Choose *Always Allow* so the phone can fetch what you copied on the Mac.
-- **Keep the Mac quiet while the phone plays it** (macOS 14.2+): mutes the Mac's speakers while its sound plays on the phone. The first time, macOS asks to allow audio capture. Keyboard-sound apps (Klack, Mechvibes, Tickeys) keep playing on the Mac.
+- **Keep the Mac quiet while the device plays it** (macOS 14.2+): mutes the Mac's speakers while its sound plays on the phone or TV. The first time, macOS asks to allow audio capture. Keyboard-sound apps (Klack, Mechvibes, Tickeys) keep playing on the Mac.
 - **Darken other screens with the extra display**: while a phone or TV shows an extra (virtual) display, the Mac's other screens go dark. They light up again as soon as someone touches the Mac's keyboard or mouse, or the phone or TV leaves.
 
 The Mac advertises itself on the local network as `_reach._tcp`, and scrolling follows the Mac's natural-scrolling setting until you change it on the phone.
@@ -75,7 +76,7 @@ The Mac advertises itself on the local network as `_reach._tcp`, and scrolling f
    The home-screen copy may ask for the 6-digit code once.
 
 The certificate only lets your phone trust this Mac's own server; Reach never connects to the internet.
-When a phone or TV pairs, the Mac asks **Allow “phone” to control this Mac?** (with the device's name): the code alone isn't enough. The QR code and setup link carry the code after `#`, so it never crosses the network.
+When a phone or TV pairs, the Mac asks **Allow “iPhone” to control this Mac?** (with the device's name): the code alone isn't enough. The QR code and setup link carry the code after `#`, so it never crosses the network.
 The copy buttons next to the QR code put the setup link or the app link on the Mac's clipboard, so you can send it to the phone yourself.
 
 ## Android TV as a monitor
@@ -115,7 +116,7 @@ previous and next, the Mac's volume, Space, Esc and full screen. The arrows move
   off the top and bottom; Stretch fills it by widening the picture slightly. Remembered too.
 - **Sound on TV**: the Mac's sound plays on the TV.
 - **Remote**: the TV stops showing the Mac's screen, so Netflix, the Apple TV app and other protected video (which go
-  black on any captured screen) play normally on the Mac, and the bar stays up as a remote. *Show the screen* goes back.
+  black on any captured screen) play normally on the Mac, and the bar stays up as a remote. *Exit Remote* goes back.
 - **Fit / Zoom / Stretch** also holds **Quality**: Auto (the default), Low, Normal or Sharp, as on the phone.
 - **Sleep timer**: the Mac goes to sleep after 15 minutes to 1½ hours. The Mac keeps the time, so it still sleeps if the
   TV is turned off first.
