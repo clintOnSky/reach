@@ -543,7 +543,7 @@ function showHistory() {
   if (!prefs.history.length) { body.append(el('p', { class: 'note' }, 'Text you send from the Type box shows up here.')); return; }
   const list = el('div', { class: 'list' });
   for (const h of prefs.history) {
-    list.append(el('button', { class: 'row', onclick: () => { resendHistory(h); haptic(); closeSheet(); toast('Sent again'); } },
+    list.append(el('button', { class: 'row', onclick: () => { closeSheet(); resendHistory(h); haptic(); } },
       el('div', { class: 't' }, h.length > 140 ? h.slice(0, 140) + '…' : h)));
   }
   body.append(list, el('button', { class: 'pill danger', style: { width: '100%', marginTop: '12px' }, onclick: () => { prefs.history = []; savePrefs(); closeSheet(); } }, 'Clear history'));

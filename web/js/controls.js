@@ -672,14 +672,12 @@ class StageInput {
 // Type box
 
 const live = { on: false, sent: '' };
+let fillBox = () => {};  // puts text in the Type box (set up with the box)
 const SENTINEL = '\u200B';
 
 function composeInit() {
   const ta = $('#composeText');
   const liveBtn = $('#btnLive');
-  const chk = $('#chkReturn');
-  chk.checked = !!prefs.pressReturn;
-  chk.addEventListener('change', () => { prefs.pressReturn = chk.checked; savePrefs(); });
 
   const clearBtn = $('#btnClear');
   clearBtn.innerHTML = icon('close');
@@ -690,24 +688,30 @@ function composeInit() {
   // Android keyboards sometimes put back the word they were still working on right after the box is
   // cleared, so the sent text seems to stay. Anything that reappears just after sending is cleared again.
   let justSent = '', justSentAt = 0;
+  fillBox = (s) => { justSent = ''; ta.value = s; showClear(); ta.focus(); };
   function clearBox() {
     if (live.on) resetLive(); else ta.value = '';
     justSent = ''; showClear();
   }
 
-  const sendBox = () => {
+  // Send types the text and presses Return (a message goes out in one tap); Type only types it, for a document or
+  // a search box. With the box empty, Send just presses Return.
+  const sendBox = (ret = true) => {
     // Pasted text often ends in a line break, and its lines would each press Return: the end is trimmed, and the
     // Mac types the breaks inside as Shift-Return (a new line, not "send", in chat apps).
     const s = ta.value.replace(/\r\n?/g, '\n').replace(/\s+$/, '');
-    if (!s.trim()) { ta.value = ''; showClear(); if (prefs.pressReturn) sendKey(CODES.return); return; }
-    send({ t: 'text', s, ret: !!prefs.pressReturn, soft: true });
+    if (!s.trim()) { ta.value = ''; showClear(); if (ret) sendKey(CODES.return); return; }
+    send({ t: 'text', s, ret, soft: true });
     remember(s);
     ta.value = '';
     justSent = s; justSentAt = Date.now();
     showClear();
     haptic();
   };
-  $('#btnSend').addEventListener('click', () => (live.on ? sendKey(CODES.return) : sendBox()));
+  $('#btnSend').addEventListener('click', () => (live.on ? sendKey(CODES.return) : sendBox(true)));
+  $('#btnType').addEventListener('click', () => sendBox(false));
+  // Tapping either button leaves the phone's keyboard up, ready for the next message.
+  for (const b of [$('#btnSend'), $('#btnType')]) b.addEventListener('mousedown', (e) => e.preventDefault());
 
   liveBtn.addEventListener('click', () => {
     live.on = !live.on;
@@ -715,6 +719,7 @@ function composeInit() {
     ta.classList.toggle('live', live.on);
     ta.placeholder = live.on ? 'Typing goes straight to the Mac' : 'Type or dictate here, then Send';
     $('#btnSend').textContent = live.on ? 'Return' : 'Send';
+    $('#btnType').classList.toggle('hidden', live.on);
     resetLive();
     ta.focus();
   });
@@ -901,7 +906,12 @@ function remember(s) {
   savePrefs();
 }
 
-export function resendHistory(s) { send({ t: 'text', s, ret: !!prefs.pressReturn, soft: true }); remember(s); }
+/// A History entry goes back into the Type box, to Send or Type again (or change first).
+export function resendHistory(s) {
+  if (live.on) { send({ t: 'text', s, soft: true }); return; }  // Live types as it goes: straight to the Mac
+  if ($('#compose').classList.contains('hidden')) setPanel('compose');
+  fillBox(s);
+}
 
 // ---------------------------------------------------------------------------------------------
 // Panels

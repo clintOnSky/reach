@@ -29,7 +29,6 @@ const DEFAULTS = {
   toolbar: ['esc', 'tab', 'cmd', 'opt', 'ctrl', 'shift', 'left', 'up', 'down', 'right', 'copy', 'paste', 'undo', 'return'],
   shortcuts: [],           // [{label, combo, app?, appName?}]; with app, only while that app is in front
   history: [],
-  pressReturn: false,
   paneH: 230,
   controlsSide: 'right',   // landscape: which side the controls column sits on
   remote: false,           // remote only: no screen or sound from the Mac, so protected video keeps playing there

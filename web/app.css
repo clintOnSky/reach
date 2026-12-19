@@ -373,7 +373,6 @@ svg { display: block; }
   #app.kb .compose-row > * { flex: none; }
   #app.kb .compose-row .grow { flex: 1; }
   #app.kb .chip { height: 30px; padding: 0 10px; }
-  #app.kb .chip .press { display: none; }
   #app.kb #btnSend { position: sticky; right: 0; height: 32px; box-shadow: -10px 0 8px -2px var(--panel); }
 
   /* Sheets open over the controls column instead of covering the screen. */

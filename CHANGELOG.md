@@ -4,6 +4,11 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.7.4 · 2026-12-19
+
+- The Type box has two buttons instead of a "Press Return" checkbox: **Send** types the text and presses Return, so a message goes out in one tap; **Type** only types it, for a document or a search box. With the box empty, Send just presses Return. The phone keyboard's Return key works like Send.
+- Tapping an entry in History puts it back in the Type box, to Send or Type again (or change first), instead of typing it straight away.
+
 ## 1.7.3 · 2026-12-19
 
 - Pasting several lines into the Type box sent each line as its own message in chat apps (Claude, Slack, WhatsApp…), because every line break pressed Return. Line breaks now go in as Shift-Return, a new line in chat apps and a plain new line elsewhere, and a line break at the end of pasted text is dropped. "Press Return after sending" still sends it.

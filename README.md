@@ -160,7 +160,7 @@ If the network changes (Tailscale connects, Wi‑Fi switches), Reach restarts it
 - **Your own shortcuts:** tap **+** at the end of the key row. Pick modifiers and a key, give it a name, try it on the Mac, then add it. Quick-add chips cover common ones (Find, New tab, Spotlight, Screenshot area…).
   Choose **Every app**, or **Only <app>** for the app in front on the Mac (⌘J and ⌘P for VS Code, say): those keys
   show in the key row, with a coloured underline, only while that app is in front. The list groups them by app.
-- **Type:** the text stays in the box after you send it; × clears it. The 🎤 button keeps dictating until you tap it again, so it doesn't stop on pauses the way the phone keyboard's mic can. Android asks for microphone access the first time.
+- **Type:** **Send** types the text on the Mac and presses Return, so a chat message goes out in one tap (with the box empty, it just presses Return); **Type** only types it, for a document or a search box. The phone keyboard's Return key works like Send. Line breaks inside the text go in as Shift-Return, so they stay new lines in chat apps. A History entry goes back into the box, to send again or change first; × clears the box. The 🎤 button keeps dictating until you tap it again, so it doesn't stop on pauses the way the phone keyboard's mic can. Android asks for microphone access the first time.
 - **Sheets:** drag the handle down to close (sideways in landscape), or tap outside.
 - Reach waits 150 ms before pressing Return after typing, so terminals don't take the text as a paste and add a stray `\`.
 
