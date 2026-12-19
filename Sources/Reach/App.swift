@@ -231,7 +231,7 @@ struct MenuView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Reach needs two permissions").font(.subheadline.weight(.semibold))
             if !prefs.screenOK {
-                permissionRow("Screen Recording", detail: "to show your screen on the phone") {
+                permissionRow("Screen Recording", detail: "to show your screen on your phone or TV") {
                     if !CGRequestScreenCaptureAccess() {
                         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
                     }
@@ -272,8 +272,8 @@ struct MenuView: View {
                             .background(Color.white).clipShape(RoundedRectangle(cornerRadius: 6))
                     }
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Add a phone").font(.subheadline.weight(.semibold))
-                        Text("Scan with the phone's camera, or open:").font(.caption).foregroundStyle(.secondary)
+                        Text("Add a phone or TV").font(.subheadline.weight(.semibold))
+                        Text("Scan with the phone's camera, or open this on the phone or TV:").font(.caption).foregroundStyle(.secondary)
                         HStack(spacing: 6) {
                             Text("http://\(ip):\(Settings.shared.setupPort)")
                                 .font(.caption.monospaced()).textSelection(.enabled)
@@ -293,19 +293,19 @@ struct MenuView: View {
                     .font(.caption)
                 }
                 HStack(spacing: 6) {
-                    Text("Phones already set up open \(server.appURL(ip: ip))")
+                    Text("Already set up? Open \(server.appURL(ip: ip))")
                         .font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
-                    CopyButton(text: server.appURL(ip: ip), help: "Copy the link for phones that are already set up")
+                    CopyButton(text: server.appURL(ip: ip), help: "Copy the link for phones and TVs that are already set up")
                 }
             }
         } else if server.running {
-            Text("Connect this Mac to Wi-Fi to add a phone.").font(.callout).foregroundStyle(.secondary)
+            Text("Connect this Mac to Wi-Fi or Ethernet to add a phone or TV.").font(.callout).foregroundStyle(.secondary)
         }
     }
 
     private var options: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Toggle("Let phones control this Mac", isOn: $prefs.allowControl)
+            Toggle("Let phones and TVs control this Mac", isOn: $prefs.allowControl)
             Toggle("Share the clipboard", isOn: $prefs.shareClipboard)
             if prefs.shareClipboard && !prefs.clipOK {
                 HStack {
@@ -318,17 +318,17 @@ struct MenuView: View {
                     }.controlSize(.small)
                 }.padding(.leading, 18)
             }
-            Toggle("Play Mac sound on the phone", isOn: $prefs.allowSound)
+            Toggle("Play Mac sound on the phone or TV", isOn: $prefs.allowSound)
             if #available(macOS 14.2, *), prefs.allowSound {
-                Toggle("Keep the Mac quiet while the phone plays it", isOn: $prefs.keepMacQuiet).padding(.leading, 18)
+                Toggle("Keep the Mac quiet while the phone or TV plays it", isOn: $prefs.keepMacQuiet).padding(.leading, 18)
             }
             micOptions
-            Toggle("Darken other screens with the phone display", isOn: $prefs.darkenOthers)
+            Toggle("Darken other screens with the extra display", isOn: $prefs.darkenOthers)
             Toggle("Paste files sent from the phone", isOn: $prefs.pasteSentFiles)
             Toggle("Keep the Mac awake while sharing", isOn: $prefs.keepAwake)
             Toggle("Start Reach when I log in", isOn: $prefs.startAtLogin)
             HStack {
-                Text("When the phone disconnects")
+                Text("When the phone or TV disconnects")
                 Spacer()
                 Picker("", selection: $prefs.disconnectAction) {
                     ForEach(DisconnectAction.allCases) { Text($0.label).tag($0) }
@@ -337,7 +337,7 @@ struct MenuView: View {
                 .frame(width: 150)
             }
             if prefs.disconnectAction != .nothing {
-                Text("Waits a minute first, in case the phone reconnects.").font(.caption2).foregroundStyle(.secondary)
+                Text("Waits a minute first, in case it reconnects.").font(.caption2).foregroundStyle(.secondary)
             }
         }
         .toggleStyle(.checkbox)
@@ -404,7 +404,7 @@ struct MenuView: View {
 
     private var devicesSection: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Paired phones").font(.callout)
+            Text("Paired phones and TVs").font(.callout)
             ForEach(server.devices, id: \.id) { d in
                 HStack {
                     Image(systemName: "iphone").foregroundStyle(.secondary)

@@ -255,7 +255,7 @@ final class ReachServer: ObservableObject {
             conn.readWholeBody(req, max: 4096) { body in
                 guard let body, let obj = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
                       let code = obj["code"] as? String else { conn.respond(400, json: ["error": "bad request"]); return }
-                let name = String(((obj["name"] as? String) ?? "Phone").prefix(60))
+                let name = String(((obj["name"] as? String) ?? "Device").prefix(60))
                 switch Pairing.shared.checkCode(code.trimmingCharacters(in: .whitespaces)) {
                 case .ok:
                     // The right code alone isn't enough: someone at the Mac has to allow the phone.
@@ -264,7 +264,7 @@ final class ReachServer: ObservableObject {
                             if allowed {
                                 conn.respond(200, json: ["token": Pairing.shared.addDevice(name: name), "mac": Self.macName])
                             } else {
-                                conn.respond(403, json: ["error": "The Mac didn't allow this phone. To try again, enter the new code from Reach's menu and choose Allow on the Mac."])
+                                conn.respond(403, json: ["error": "The Mac didn't allow this device. To try again, enter the new code from Reach's menu and choose Allow on the Mac."])
                             }
                         }
                     }
@@ -383,6 +383,7 @@ final class ReachServer: ObservableObject {
         active = s
         connectedName = s.name
         sink.value = s.ws
+        streamer.resetAutoQuality()  // a new connection may be on a different network
         lastSeq.value = 0
         MacActions.wakeDisplay()
         MacActions.setKeepDisplayAwake(true)
@@ -406,7 +407,7 @@ final class ReachServer: ObservableObject {
         return r
     }
 
-    /// "Let phones control this Mac" changed in the menu.
+    /// "Let phones and TVs control this Mac" changed in the menu.
     func controlSettingChanged() {
         guard !Settings.shared.allowControl, let s = micSession else { return }
         PhoneMic.shared.stop()
@@ -530,7 +531,9 @@ final class ReachServer: ObservableObject {
             guard let self, let ws = self.sink.value else { return }
             let backlog = ws.pendingBytes
             // On a slow link, skip frames rather than fall behind; restart from a keyframe once it clears.
-            if backlog > 1_500_000 || (self.waitingForKey && !key) {
+            let drop = backlog > 1_500_000 || (self.waitingForKey && !key)
+            self.streamer.reportNetwork(backlog: backlog, dropped: drop)
+            if drop {
                 self.waitingForKey = true
                 if backlog < 300_000 && !self.keyRequested {
                     self.keyRequested = true
@@ -550,7 +553,7 @@ final class ReachServer: ObservableObject {
     }
 
     private func sendAudio(_ data: Data) {
-        // The last word: with "Play Mac sound on the phone" off, no sound leaves the Mac, whatever is still capturing.
+        // The last word: with "Play Mac sound on the phone or TV" off, no sound leaves the Mac, whatever is still capturing.
         guard Settings.shared.allowSound, let ws = sink.value, ws.pendingBytes < 600_000 else { return }
         ws.send(binary: Self.frame(type: 3, key: false, ts: 0, data: data))
     }
@@ -576,7 +579,7 @@ final class ReachServer: ObservableObject {
             } catch {
                 log("mac sound: tap failed:", error.localizedDescription)
                 tapRefused = true
-                s.toast("Playing on the phone and the Mac: \(error.localizedDescription)")
+                s.toast("Playing here and on the Mac: \(error.localizedDescription)")
                 Task { await streamer.setAudio(true) }
             }
         } else {
@@ -588,7 +591,7 @@ final class ReachServer: ObservableObject {
     func soundSettingChanged(announce: Bool = false) {
         tapRefused = false
         guard let s = active else { return }
-        if announce && s.audio { s.toast(Settings.shared.allowSound ? "The Mac turned its sound back on" : "The Mac turned off sound on the phone") }
+        if announce && s.audio { s.toast(Settings.shared.allowSound ? "The Mac turned its sound back on" : "The Mac turned off its sound here") }
         let tap = useTap(for: s)
         Task { await streamer.setAudio(s.audio && Settings.shared.allowSound && !tap) }
         applySound(for: s)
@@ -698,7 +701,7 @@ final class Session: WebSocketDelegate {
     let ws: WebSocket
     let ip: String
     private weak var server: ReachServer?
-    private(set) var name = "Phone"
+    private(set) var name = "Device"
     private(set) var deviceID: String?
     private let isActive = Locked(false)
     private(set) var wasKicked = false
@@ -765,6 +768,8 @@ final class Session: WebSocketDelegate {
             "natural": UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") as? Bool ?? true,
             "layout": KeyLayout.shared.layoutName, "locked": MacActions.isLocked,
             "micInstalled": PhoneMic.shared.deviceVisible, "sleepIn": server?.sleepSecondsLeft ?? 0,
+            // Lets a page left open across an update notice that the Mac now serves a newer one, and reload.
+            "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
         ].merging(Self.frontInfo(MacActions.frontApp) ?? [:]) { $1 })
         lastLocked = MacActions.isLocked
     }
@@ -804,7 +809,7 @@ final class Session: WebSocketDelegate {
 
     private func hello(_ obj: [String: Any]) {
         guard let token = obj["token"] as? String, let device = Pairing.shared.device(forToken: token) else {
-            send(["t": "auth", "msg": "This phone isn't paired with this Mac any more. Pair it again with the code in Reach's menu."])
+            send(["t": "auth", "msg": "This device isn't paired with this Mac any more. Pair it again with the code in Reach's menu."])
             ws.queue.asyncAfter(deadline: .now() + 0.3) { self.ws.close() }
             return
         }
@@ -893,7 +898,7 @@ final class Session: WebSocketDelegate {
                         if Settings.shared.darkenOthers { DisplayDimmer.shared.dim(except: id) }
                     }
                 } else {
-                    toast("Couldn't make the phone display on this Mac")
+                    toast("Couldn't add the extra display on this Mac")
                 }
             } else {
                 DisplayDimmer.shared.restore()

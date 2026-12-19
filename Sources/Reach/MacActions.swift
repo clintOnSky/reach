@@ -29,7 +29,7 @@ enum MacActions {
     /// Wakes the display (as if someone touched the mouse) so there's a picture to send.
     static func wakeDisplay() {
         var id: IOPMAssertionID = 0
-        IOPMAssertionDeclareUserActivity("Reach: phone connected" as CFString, kIOPMUserActiveLocal, &id)
+        IOPMAssertionDeclareUserActivity("Reach: phone or TV connected" as CFString, kIOPMUserActiveLocal, &id)
         Input.shared.lastPost.value = Date() // counts as Reach's own activity, not someone at the Mac
     }
 
@@ -38,7 +38,7 @@ enum MacActions {
 
     /// While a phone is watching, keep the display on; while sharing (if chosen), keep the Mac from idle sleep.
     static func setKeepDisplayAwake(_ on: Bool) {
-        setAssertion(&displayAssertion, on: on, type: kIOPMAssertPreventUserIdleDisplaySleep as CFString, reason: "Reach: a phone is viewing this Mac")
+        setAssertion(&displayAssertion, on: on, type: kIOPMAssertPreventUserIdleDisplaySleep as CFString, reason: "Reach: a phone or TV is viewing this Mac")
     }
 
     static func setKeepSystemAwake(_ on: Bool) {
@@ -137,7 +137,7 @@ enum MacActions {
             let mode = CGDisplayCopyDisplayMode(id)
             let screen = screens.first { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == id }
             let isVirtual = VirtualDisplay.shared.displayID == id
-            return DisplayInfo(id: id, name: isVirtual ? "Phone display" : (screen?.localizedName ?? "Display \(id)"),
+            return DisplayInfo(id: id, name: isVirtual ? "Extra display" : (screen?.localizedName ?? "Display \(id)"),
                                bounds: CGDisplayBounds(id), pixelWidth: mode?.pixelWidth ?? 0,
                                pixelHeight: mode?.pixelHeight ?? 0, isMain: CGDisplayIsMain(id) != 0, isVirtual: isVirtual)
         }

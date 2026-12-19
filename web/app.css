@@ -441,6 +441,7 @@ svg { display: block; }
 .tv-pop { position: absolute; display: flex; flex-direction: column; gap: 4px; min-width: 180px; padding: 8px; border-radius: 14px;
   background: rgba(18,21,28,.97); border: 1px solid rgba(255,255,255,.1); box-shadow: 0 12px 40px rgba(0,0,0,.6); }
 .tv-head { font-size: 10.5px; color: #8b93a5; padding: 2px 9px 2px; text-transform: uppercase; letter-spacing: .06em; }
+.tv-head:not(:first-child) { margin-top: 6px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.08); }
 .tv-foot { font-size: 10.5px; color: #8b93a5; padding: 4px 9px 2px; }
 .tv-item { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px !important; border-radius: 999px; font-size: 12.5px; white-space: nowrap; color: #e9edf5 !important; text-align: left; }
 .tv-item svg, .tv-item .sp { width: 14px; height: 14px; flex: none; }

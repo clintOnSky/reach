@@ -1,7 +1,13 @@
 # Reach
 
-See and control this Mac from your iPhone or Android phone, on the same Wi‑Fi. Reach is a menu-bar app on
-the Mac; the phone side is a web app it serves, which you add to your home screen.
+See and control this Mac from your iPhone or Android phone, or use an Android TV / Google TV as its screen and
+remote, on the same Wi‑Fi (or anywhere, with Tailscale). Reach is a menu-bar app on the Mac; the phone side is a web
+app it serves, which you add to your home screen, and TVs use the small Reach TV app (see
+[Android TV as a monitor](#android-tv-as-a-monitor)).
+
+What you can do: watch and control the Mac's screen with touch, a trackpad or a TV remote; type and dictate into it;
+play its sound on the phone or TV; add an extra display for the phone or TV; open apps and menus; share the clipboard,
+files and screenshots; lock, unlock and sleep the Mac; use the phone as the Mac's microphone for calls.
 
 Reach is free and open source under the [GPL-3.0](LICENSE). Get the latest installer from
 [Releases](https://github.com/clintOnSky/reach/releases). Bug reports, ideas and pull requests are welcome: see
@@ -24,7 +30,7 @@ every update signed with it keeps them.
    the Developer ID certificate, notarized, and built from the pushed code). `scripts/release.sh github`, which had
    GitHub build it, is off until GitHub can notarize too.
 
-To update a Mac: open the dmg and drag Reach onto Applications (replace). Permissions and paired phones stay.
+To update a Mac: open the dmg and drag Reach onto Applications (replace). Permissions and paired phones and TVs stay.
 
 ## Install on a Mac
 Needs macOS 14 (Sonoma) or newer, on an Apple silicon or Intel Mac (Intel from 1.5.1).
@@ -51,7 +57,7 @@ Click the phone icon in the menu bar (or open Reach again to get its window), th
 Optional, also in the menu:
 - **Copy from this Mac › Allow…**: on macOS 15.4 and later, the Mac asks before apps read the clipboard. Choose *Always Allow* so the phone can fetch what you copied on the Mac.
 - **Keep the Mac quiet while the phone plays it** (macOS 14.2+): mutes the Mac's speakers while its sound plays on the phone. The first time, macOS asks to allow audio capture. Keyboard-sound apps (Klack, Mechvibes, Tickeys) keep playing on the Mac.
-- **Darken other screens with the phone display**: while the phone shows a virtual display, the Mac's other screens go dark. They light up again as soon as someone touches the Mac's keyboard or mouse, or the phone leaves.
+- **Darken other screens with the extra display**: while a phone or TV shows an extra (virtual) display, the Mac's other screens go dark. They light up again as soon as someone touches the Mac's keyboard or mouse, or the phone or TV leaves.
 
 The Mac advertises itself on the local network as `_reach._tcp`, and scrolling follows the Mac's natural-scrolling setting until you change it on the phone.
 
@@ -69,7 +75,7 @@ The Mac advertises itself on the local network as `_reach._tcp`, and scrolling f
    The home-screen copy may ask for the 6-digit code once.
 
 The certificate only lets your phone trust this Mac's own server; Reach never connects to the internet.
-When a phone pairs, the Mac asks **Allow “phone” to control this Mac?**: the code alone isn't enough. The QR code and setup link carry the code after `#`, so it never crosses the network.
+When a phone or TV pairs, the Mac asks **Allow “phone” to control this Mac?** (with the device's name): the code alone isn't enough. The QR code and setup link carry the code after `#`, so it never crosses the network.
 The copy buttons next to the QR code put the setup link or the app link on the Mac's clipboard, so you can send it to the phone yourself.
 
 ## Android TV as a monitor
@@ -110,6 +116,7 @@ previous and next, the Mac's volume, Space, Esc and full screen. The arrows move
 - **Sound on TV**: the Mac's sound plays on the TV.
 - **Remote**: the TV stops showing the Mac's screen, so Netflix, the Apple TV app and other protected video (which go
   black on any captured screen) play normally on the Mac, and the bar stays up as a remote. *Show the screen* goes back.
+- **Fit / Zoom / Stretch** also holds **Quality**: Auto (the default), Low or Sharp, as on the phone.
 - **Sleep timer**: the Mac goes to sleep after 15 minutes to 1½ hours. The Mac keeps the time, so it still sleeps if the
   TV is turned off first.
 
@@ -129,6 +136,7 @@ If the network changes (Tailscale connects, Wi‑Fi switches), Reach restarts it
 ## Using it
 - **Landscape:** the Mac screen fills one side and the controls sit on the other. The ⇄ button in the top bar swaps sides; the choice is also in More › Settings › Landscape.
 - **Hide the browser's bars (the window-with-arrow button):** takes away the browser's address bar and the phone's status bar but keeps every Reach control, for more room. Tap it again, or use Android's back gesture, to bring them back. iPhone browsers can't do this for a page: add Reach to the Home Screen and open it from there, where it has no browser bars at all (the button hides itself there).
+- **Picture quality (More › Settings):** Auto, the default, follows the network: on slow Wi-Fi the picture gets softer instead of stuttering, and sharper again when the network recovers. Low always uses less data; Sharp is for good Wi-Fi. The same setting is under Fit / Zoom / Stretch on a TV.
 - **Full screen (⛶):** hides Reach's controls and the browser's bars so only the Mac's screen shows; the screen stays awake. The buttons fade after 3 s and come back on any touch (touches still reach the Mac). In landscape, the fill button removes black bars by cropping the edges. Leave with the button or Android's back gesture. On iPhone, use the home-screen copy to hide Safari's bars.
 - **Phone as the Mac's microphone (🎤 in the top bar):** for calls on the Mac while you're away from it. Your voice
   goes from the phone to **Reach Microphone**, a microphone Reach adds to the Mac. Set it up once: in Reach's menu,
@@ -163,7 +171,9 @@ With a phone's token (More › Settings › Shortcuts), any HTTPS client can cal
 ## Files
 - `Sources/Reach` — the Mac app: HTTPS + WebSocket server, screen streaming (H.264, JPEG fallback), input,
   clipboard, apps/menus/windows, lock/unlock, virtual display.
-- `web/` — the phone app. `Icon/render-icon.swift` draws the icons (a Mac and a phone; a touch on the phone ripples across the Mac's screen).
+- `web/` — the phone and TV app (the page Reach serves).
+- `android-tv/` — Reach TV, the Android TV app: a full-screen view of that page that trusts only your Mac.
+- `Icon/render-icon.swift` draws the icons (a Mac and a phone; a touch on the phone ripples across the Mac's screen).
 - `scripts/` — release tools; `.github/workflows/release.yml` builds a release on GitHub when started by hand.
 - Settings and pairings: `~/Library/Application Support/Reach`.
 

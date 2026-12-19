@@ -4,6 +4,13 @@ What changed in each Reach release. The newest is at the top.
 Add a section for the new version before releasing: `scripts/release.sh` publishes that section as the
 release notes, and stops if it is missing.
 
+## 1.7.1 · 2026-12-19
+
+- Picture quality on the TV: Auto, Low or Sharp, under Fit / Zoom / Stretch in the bar. It was only on the phone.
+- Auto quality now follows the network, on phones and TVs: when the Wi-Fi slows down the picture gets softer instead of stuttering or lagging, and it sharpens again once the network recovers. Each new connection starts fresh. The phone's "Normal" setting is now called Auto.
+- A home-screen app left open while Reach on the Mac is updated now reloads by itself, so it never keeps running an old version. (Apps opened before this update need closing once in the app switcher.)
+- Reach's menu and messages say "phone or TV" where TVs work too: *Add a phone or TV*, *Let phones and TVs control this Mac*, *Paired phones and TVs*, and so on. The extra display is now called "Extra display" (on the Mac: "Reach Display").
+
 ## 1.7.0 · 2026-12-19
 
 TV mode's controls, redone. Nothing to reinstall on the TV: it picks this up from the Mac.

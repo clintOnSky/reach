@@ -119,7 +119,7 @@ function showHint() {
 
 function blocked() {
   if (app.control) return false;
-  if (!warned) { toast('Control is turned off on the Mac, so the remote can\'t play or pause. Turn on "Let phones control this Mac" in Reach\'s menu.', { ms: 6000 }); warned = true; }
+  if (!warned) { toast('Control is turned off on the Mac, so the remote can\'t play or pause. Turn on "Let phones and TVs control this Mac" in Reach\'s menu.', { ms: 6000 }); warned = true; }
   return true;
 }
 const media = (k) => { if (!blocked()) send({ t: 'media', k }); };
@@ -418,6 +418,14 @@ function openPop(kind, anchor) {
     box.append(head('Picture'));
     for (const [m, ic, label, sub] of [['fit', 'fit', 'Fit', 'black bars, nothing cut off'], ['zoom', 'fill', 'Zoom to fill', 'cuts a little off top and bottom'], ['stretch', 'stretch', 'Stretch to fill', 'fills the TV, a bit wider']]) {
       box.append(item(ic, label, () => { prefs.tvPicture = m; savePrefs(); view.setPicture(m); closePop(); renderBar(); }, { cur: prefs.tvPicture === m, sub }));
+    }
+    // How sharp the Mac sends its screen: the same setting as the phone's Settings › Picture quality.
+    box.append(head('Quality'));
+    for (const [q, label, sub] of [['auto', 'Auto', 'follows the network'], ['low', 'Low', 'less data, for slow Wi-Fi'], ['high', 'Sharp', 'needs good Wi-Fi']]) {
+      box.append(item('', label, () => {
+        prefs.quality = q; savePrefs(); send({ t: 'quality', q }); closePop();
+        toast(`Quality: ${label}`);
+      }, { cur: prefs.quality === q, sub, id: 'q:' + q }));
     }
   } else if (kind === 'sleep') {
     box.append(head('Put the Mac to sleep in'));

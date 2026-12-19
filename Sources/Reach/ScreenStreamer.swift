@@ -139,6 +139,45 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
         }
     }
 
+    // MARK: Auto quality
+    // On Auto, the data rate follows the network: it drops quickly when frames start piling up unsent, and creeps back
+    // up while they go straight out. The picture gets softer on a weak network instead of stuttering. Pixel size stays
+    // the same, since changing it means restarting the stream (a blink each time).
+    private static let autoRange = (lo: 1_500_000, start: 7_000_000, hi: 12_000_000)
+    private var autoRate = ScreenStreamer.autoRange.start
+    private var netWindowStart = CACurrentMediaTime()
+    private var netSlow = 0, netBusy = 0, netDropped = false, netGoodFor = 0.0
+
+    /// Starts Auto over from the middle, for a new connection.
+    func resetAutoQuality() {
+        autoRate = Self.autoRange.start
+        netSlow = 0; netBusy = 0; netDropped = false; netGoodFor = 0; netWindowStart = CACurrentMediaTime()
+    }
+
+    /// Called for each video frame with how many bytes are still waiting to go out, and whether this frame was dropped.
+    func reportNetwork(backlog: Int, dropped: Bool) {
+        guard quality == .auto, !jpegMode else { return }
+        // One big frame (a keyframe) can back up the line for a moment on any network: only count it slow when it keeps happening.
+        if backlog > 500_000 { netSlow += 1 }
+        if backlog > 120_000 { netBusy += 1 }
+        netDropped = netDropped || dropped
+        let now = CACurrentMediaTime(), span = now - netWindowStart
+        guard span >= 1 else { return }
+        let r = Self.autoRange
+        var rate = autoRate
+        if netDropped || netSlow >= 5 {
+            rate = max(r.lo, Int(Double(autoRate) * 0.65)); netGoodFor = 0
+        } else if netBusy <= 3 {
+            netGoodFor += span
+            if netGoodFor >= 4 { rate = min(r.hi, Int(Double(autoRate) * 1.2)); netGoodFor = 0 }
+        } else { netGoodFor = 0 }
+        netWindowStart = now; netSlow = 0; netBusy = 0; netDropped = false
+        guard rate != autoRate else { return }
+        log("auto quality: \(autoRate / 1000) → \(rate / 1000) kbps")
+        autoRate = rate
+        videoQueue.async { if let s = self.session { VTSessionSetProperty(s, key: kVTCompressionPropertyKey_AverageBitRate, value: rate as CFNumber) } }
+    }
+
     func requestKeyFrame() {
         videoQueue.async {
             self.forceKey = true
@@ -170,7 +209,7 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
                                             imageBufferAttributes: nil, compressedDataAllocator: nil,
                                             outputCallback: nil, refcon: nil, compressionSessionOut: &s)
         guard st == noErr, let s else { onError?("The video encoder couldn't start (\(st))"); return }
-        let bitrate: Int = quality == .high ? 14_000_000 : quality == .low ? 2_500_000 : 7_000_000
+        let bitrate: Int = quality == .high ? 14_000_000 : quality == .low ? 2_500_000 : autoRate
         VTSessionSetProperty(s, key: kVTCompressionPropertyKey_RealTime, value: kCFBooleanTrue)
         VTSessionSetProperty(s, key: kVTCompressionPropertyKey_ProfileLevel, value: kVTProfileLevel_H264_High_AutoLevel)
         VTSessionSetProperty(s, key: kVTCompressionPropertyKey_AllowFrameReordering, value: kCFBooleanFalse)

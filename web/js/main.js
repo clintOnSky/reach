@@ -116,7 +116,7 @@ function onText(text) {
     case 'cur': view.serverCursor(m.x, m.y, m.s, m.v); break;
     case 'vcfg': view.configure(m); break;
     case 'curimg': view.cursorImage(m); break;
-    case 'welcome': welcome(m); break;
+    case 'welcome': if (staleVersion(m.version)) return; welcome(m); break;
     case 'pong': app.rtt = performance.now() - m.ts; lastPong = performance.now(); setDot(app.rtt > 150 ? 'slow' : 'ok'); break;
     case 'state': setLocked(m.locked); break;
     case 'clip': onClip(m); break;
@@ -391,6 +391,18 @@ function boot() {
     if (!token.get()) { pair(m[1]); return; }
   }
   connect();
+}
+
+// A home-screen app can stay open in the background for weeks (iOS resumes it instead of loading it again), so
+// after Reach on the Mac is updated it would keep running the old page. The Mac says its version on every
+// connection: the first one is the version this page came with; a different one later means reload.
+let pageVersion = null;
+function staleVersion(v) {
+  if (!v) return false;
+  if (pageVersion === null) { pageVersion = v; return false; }
+  if (v === pageVersion) return false;
+  location.reload();
+  return true;
 }
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

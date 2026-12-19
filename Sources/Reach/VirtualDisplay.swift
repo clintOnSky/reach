@@ -21,7 +21,7 @@ final class VirtualDisplay {
 
         let desc = CGVirtualDisplayDescriptor()
         desc.queue = DispatchQueue.main
-        desc.name = "Reach Phone Display"
+        desc.name = "Reach Display"
         desc.maxPixelsWide = UInt32(w * 2)
         desc.maxPixelsHigh = UInt32(h * 2)
         // About 160 points per inch, so text comes out phone-sized.
