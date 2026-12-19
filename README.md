@@ -159,6 +159,10 @@ If the network changes (Tailscale connects, Wi‑Fi switches), Reach restarts it
   Settings › Trackpad. Four fingers always switch desktops. Back and forward use ⌘[ and ⌘] in Safari, Finder and
   Apple's other apps, and the mouse back and forward buttons elsewhere (Chrome, Brave, Firefox, Edge, VS Code…).
   On an iPad, four and five fingers belong to iPadOS, so use three.
+  Some Android phones (Xiaomi, Redmi and POCO among them) keep three-finger touches for their own screenshot
+  gestures, so Reach never sees them: a "3 fingers" label that flashes and goes, or none at all, means the phone took
+  the touch. Turn off the phone's three-finger gestures (on Xiaomi: Settings › Additional settings › Gesture
+  shortcuts), or use four fingers, which do the same things.
 - **Key row:** swipe it sideways to scroll; a key only fires if your finger didn't move. Hold a key to keep it down or to repeat it.
 - **Screenshot (More → Windows, or a key you add to the key row):** Reach takes a picture of the screen you're
   viewing and sends it to the phone. Save, share or copy it there, or copy it on the Mac or save it to the Mac's
